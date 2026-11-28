@@ -31,16 +31,16 @@ async function save(reason) {
   st.saved = sample(img);
   st.count++;
   const name = `page-${String(st.count).padStart(4, '0')}.png`;
+  // miniatura przed zapisem: po await na płótnie może być już nowsza klatka
+  const v = $('impLast'), k = Math.min(1, 320 / grab.width);
+  v.width = Math.round(grab.width * k); v.height = Math.round(grab.height * k);
+  v.getContext('2d').drawImage(grab, 0, 0, v.width, v.height);
   const blob = await new Promise(r => grab.toBlob(r, 'image/png'));
   if (st.dir === 'download') {
     // bez folderu danych: każdy zrzut jako pobranie (przeglądarka raz zapyta o zgodę na wiele pobrań)
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${st.tag}-${name}`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } else await L2GL.files.writeTo(st.dir, name, blob);
-  // podgląd ostatniego zapisu
-  const v = $('impLast'), k = Math.min(1, 320 / grab.width);
-  v.width = Math.round(grab.width * k); v.height = Math.round(grab.height * k);
-  v.getContext('2d').drawImage(grab, 0, 0, v.width, v.height);
   info(`${reason}: ${name}`);
 }
 

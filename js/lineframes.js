@@ -70,6 +70,7 @@ function feed(img, tm, views) {
     if (i >= 0) { start(lines[i], i); fresh = true; }
   }
   if (!st.track && lines.length) { start(lines[lines.length - 1], lines.length - 1); fresh = true; }
+  if (st.track && lines.length && st.track.first.w !== lines[0].w) st.track = null;   // inna szerokość obszaru: śledzenie od nowa
   const t = st.track;
   if (t && !t.gone && !t.full) {
     const loc = fresh ? { line: t.line, idx: t.idx } : h.locate(t, lines, shift);
@@ -117,6 +118,7 @@ async function readPending() {
     await L2GL.ocr.ensureWorker();
     for (;;) {
       const t = st.track; if (!t) break;
+      if ($('lineFrames').closest('[hidden]')) break;   // panel niewidoczny: silnik OCR zostaje dla nasłuchu
       const item = t.strips.find(s => !s.read) || t.combos.find(c => !c.read);
       if (!item) break;
       const gen = t.gen;

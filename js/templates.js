@@ -72,8 +72,9 @@ function editor(t, fresh) {
 
   save.addEventListener('click', () => {
     const v = text.value.trim();
-    const literal = v.replace(/\$[sc]\d/g, '').replace(/[^A-Za-z]/g, '').length;
-    if (literal < 3) { err.textContent = 'Szablon potrzebuje co najmniej 3 liter poza placeholderami.'; return; }
+    // ta sama reguła co przy budowie bazy: co najmniej 3 litery albo symbol + / > (krótkie szablony zestawów)
+    const rest = v.replace(/\$[sc]\d/g, ''), literal = rest.replace(/[^A-Za-z]/g, '').length;
+    if (literal < 3 && !/[+>]/.test(rest) && !offBox.checked) { err.textContent = 'Szablon potrzebuje co najmniej 3 liter albo symbolu + lub > poza placeholderami.'; return; }
     const phs = v.match(/\$[sc]\d/g) || [];
     if (new Set(phs).size !== phs.length) { err.textContent = 'Każdy placeholder może wystąpić tylko raz.'; return; }
     const fields = Object.fromEntries(consts);
@@ -84,7 +85,9 @@ function editor(t, fresh) {
     // zapisujemy tylko różnice względem bazy; własny szablon zawsze w całości
     const entry = {};
     if (t.own || fresh || v !== t.base) entry.text = v;
-    if (t.own || fresh || type.value !== t.baseType || JSON.stringify(fields) !== JSON.stringify(t.baseFields)) { entry.type = type.value; entry.fields = fields; }
+    // porównanie pól bez znaczenia kolejności i tylko dla zmiennych obecnych w treści (Buskola: "You hit $c2 for $s3." nie ma $c1)
+    const inText = new Set(placeholders(v)), norm = f => JSON.stringify(Object.entries(f).filter(([, p]) => p.startsWith('=') || inText.has(p)).sort());
+    if (t.own || fresh || type.value !== t.baseType || norm(fields) !== norm(t.baseFields)) { entry.type = type.value; entry.fields = fields; }
     if (offBox.checked) entry.off = true;
     saveUser(t.id, Object.keys(entry).length ? entry : null);
     search();

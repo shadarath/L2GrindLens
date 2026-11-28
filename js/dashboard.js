@@ -54,9 +54,14 @@ function create(root) {
 }
 
 async function setView(panel, sessionId, live) {
+  // szybkie przełączanie sesji: wynik wolniejszego, wcześniejszego wczytania nie nadpisuje późniejszego
+  const token = panel.viewToken = (panel.viewToken || 0) + 1;
+  const events = sessionId ? await L2GL.db.eventsOf(sessionId) : [];
+  if (token !== panel.viewToken) return;
+  events.sort((a, b) => a.ts - b.ts);   // magazyn oddaje w kolejności zapisu; znaczniki zapisują się z czasem kliknięcia
   panel.view.session = sessionId;
   panel.view.live = !!live;
-  panel.view.events = sessionId ? await L2GL.db.eventsOf(sessionId) : [];
+  panel.view.events = events;
   panel.unknownN = -1;
   if (panel.tl) { panel.tl.mode = 'all'; panel.tl.drag = null; }   // nowa sesja w widoku: ramka na całość
   redrawLog(panel);
@@ -109,13 +114,11 @@ function render(panel) {
   const { view, q } = panel, evs = view.events, running = view.live && L2GL.ocr.state.running;
   const start = evs.length ? evs[0].ts : (view.session ? Date.parse(view.session) : 0);
   const end = running ? Date.now() : (evs.length ? evs[evs.length - 1].ts : start);
-  const durMin = Math.max((end - start) / 60000, 1 / 60);
-  let dmg = 0, hits = 0, crit = 0, dmgIn = 0, exp = 0, sp = 0, adena = 0, items = 0, profit = 0;
   const byTarget = new Map(), bySource = new Map(), kills = new Map();
   const samples = { dmg: [], dmgIn: [], exp: [], sp: [], profit: [], profitTeam: [], adena: [] }; // punkty {ts, v} do średnich kroczących
   // zysk: mój (łupy minus shoty) i całej drużyny (mój plus łupy pozostałych; ich kosztów shotów nie widać w czacie)
-  const addProfit = (ts, v, mine) => { if (!v) return; if (mine) { profit += v; samples.profit.push({ ts, v }); } samples.profitTeam.push({ ts, v }); };
-  let lastTarget = null, lastTargetTs = 0, killsTotal = 0;
+  const addProfit = (ts, v, mine) => { if (!v) return; if (mine) samples.profit.push({ ts, v }); samples.profitTeam.push({ ts, v }); };
+  let lastTarget = null, lastTargetTs = 0;
   const hitTs = [], critTs = [], killTs = [];   // znaczniki czasu do statystyk okresów
   const shotsPerUse = Math.max(1, parseInt($('shotsPerUse').value, 10) || 1);
   // łupy: właściciel ('' = ja, potem członkowie drużyny w kolejności pojawienia się) -> przedmiot -> {qty, n, value, itemId}
@@ -134,22 +137,22 @@ function render(panel) {
   for (const ev of evs) {
     const f = ev.fields || {};
     if (ev.type === 'dmg_dealt' && f.dmg) {
-      dmg += f.dmg; hits++; samples.dmg.push({ ts: ev.ts, v: f.dmg }); hitTs.push(ev.ts);
+      samples.dmg.push({ ts: ev.ts, v: f.dmg }); hitTs.push(ev.ts);
       if (f.target) { byTarget.set(f.target, (byTarget.get(f.target) || 0) + f.dmg); lastTarget = f.target; lastTargetTs = ev.ts; }
     }
-    if (ev.type === 'crit') { crit++; critTs.push(ev.ts); }
-    if (ev.type === 'dmg_received' && f.dmg) { dmgIn += f.dmg; samples.dmgIn.push({ ts: ev.ts, v: f.dmg }); if (f.src) bySource.set(f.src, (bySource.get(f.src) || 0) + f.dmg); }
+    if (ev.type === 'crit') critTs.push(ev.ts);
+    if (ev.type === 'dmg_received' && f.dmg) { samples.dmgIn.push({ ts: ev.ts, v: f.dmg }); if (f.src) bySource.set(f.src, (bySource.get(f.src) || 0) + f.dmg); }
     if (ev.type === 'exp') {
       if (f.exp) {
-        exp += f.exp; samples.exp.push({ ts: ev.ts, v: f.exp });
+        samples.exp.push({ ts: ev.ts, v: f.exp });
         // Gra nie ogłasza śmierci potwora, ale każdy zabity daje jeden komunikat o XP: zaliczamy go ostatnio bitemu celowi.
-        if (lastTarget && ev.ts - lastTargetTs < 15000) { kills.set(lastTarget, (kills.get(lastTarget) || 0) + 1); killsTotal++; killTs.push(ev.ts); lastTarget = null; }
+        if (lastTarget && ev.ts - lastTargetTs < 15000) { kills.set(lastTarget, (kills.get(lastTarget) || 0) + 1); killTs.push(ev.ts); lastTarget = null; }
       }
-      if (f.sp) { sp += f.sp; samples.sp.push({ ts: ev.ts, v: f.sp }); }
+      if (f.sp) samples.sp.push({ ts: ev.ts, v: f.sp });
     }
     if (ev.type === 'item') {
       const qty = f.qty || 1;
-      if ((f.item || '').toLowerCase() === 'adena') { adena += qty; samples.adena.push({ ts: ev.ts, v: qty }); } else items += qty;
+      if ((f.item || '').toLowerCase() === 'adena') samples.adena.push({ ts: ev.ts, v: qty });
       addLoot('', f, qty);
       addProfit(ev.ts, qty * priceOf(f), true);
       lootEvents.push({ ts: ev.ts, item: f.item || '?', itemId: f.itemId, qty, value: qty * priceOf(f) });
@@ -365,11 +368,11 @@ function fillRow(el, ev) {
 }
 function renderEvent(panel, ev) {
   const filter = panel.q('logFilter').value;
-  if (filter && ev.type !== filter) return;
-  const el = document.createElement('div'); el.className = 'ev';
+  if (filter && (filter === 'other' ? !L2GL.isUnknown(ev) : ev.type !== filter)) return;   // "nierozpoznane" jak panel Nierozpoznane
+  const el = document.createElement('div'); el.className = 'ev'; el._ev = ev;
   fillRow(el, ev); rows.set(ev, el);
   const log = panel.q('log'); log.prepend(el);
-  while (log.childElementCount > 500) log.lastChild.remove();
+  while (log.childElementCount > 500) { rows.delete(log.lastChild._ev); log.lastChild.remove(); }
 }
 /** Zdarzenia poprawione wstecz (te same obiekty, zmieniona treść): odświeżenie wierszy dziennika i przeliczenie widoku. */
 function updateEvents(panel, events) {
@@ -378,7 +381,7 @@ function updateEvents(panel, events) {
   panel.unknownN = -1;   // panel nierozpoznanych odświeża się także, gdy liczba pozycji się nie zmieniła
   scheduleRender(panel);
 }
-function redrawLog(panel) { panel.q('log').innerHTML = ''; for (const ev of panel.view.events.slice(-500)) renderEvent(panel, ev); }
+function redrawLog(panel) { for (const el of panel.q('log').children) rows.delete(el._ev); panel.q('log').innerHTML = ''; for (const ev of panel.view.events.slice(-500)) renderEvent(panel, ev); }
 
 L2GL.dashboard = { create, setView, addEvents, updateEvents, scheduleRender, render, redrawLog, priceOf, canonNames, wikiUrl };
 })();

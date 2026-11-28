@@ -39,15 +39,16 @@ const fresh = s => s.summary && s.summary.v === SUMMARY_V && s.summary.count ===
 /** Podsumowanie sesji z rekordu albo policzone od nowa (i zapisane). */
 async function summaryOf(s) {
   if (fresh(s)) return s.summary;
-  const summary = summarize(await L2GL.db.eventsOf(s.id));
-  s.summary = summary;
-  await L2GL.db.patchSession({ id: s.id, summary }).catch(() => {});
+  const events = (await L2GL.db.eventsOf(s.id)).sort((a, b) => a.ts - b.ts);   // magazyn oddaje w kolejności zapisu
+  const summary = summarize(events);
+  // liczba zdarzeń w rekordzie poprawiona razem z podsumowaniem, żeby przy rozjechaniu nie liczyć go przy każdej wizycie
+  s.summary = summary; s.count = events.length;
+  await L2GL.db.patchSession({ id: s.id, summary, count: events.length }).catch(() => {});
   return summary;
 }
 
 const dateOf = s => { const d = new Date(s.start); return `${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`; };
 /** Nazwa sesji do wyświetlenia: własna albo data i godzina początku. */
-const label = s => (s.name || '').trim() || dateOf(s);
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt.n(Math.abs(v));
 const num = v => (v < 0 ? '−' : '') + fmt.n(Math.abs(v));
 const perHour = (v, ms) => ms >= 60000 ? num(v / (ms / HOUR)) : '–';
@@ -128,10 +129,10 @@ async function askName(id, events) {
   if (!rec) return;
   const sum = summarize(events.slice().sort((a, b) => a.ts - b.ts));
   if (sum.count === rec.count) await L2GL.db.patchSession({ id, summary: sum }).catch(() => {});
-  const ms = rec.end - rec.start;
+  const ms = sum.count ? sum.last - sum.first : rec.end - rec.start;   // jak w historii i panelach: od pierwszego do ostatniego zdarzenia
   // propozycja nazwy: najczęściej zabijany potwór
   const by = new Map(); let last = null, lastTs = 0;
-  for (const ev of events) { const f = ev.fields || {}; if (ev.type === 'dmg_dealt' && f.target) { last = f.target; lastTs = ev.ts; } else if (ev.type === 'exp' && f.exp && last && ev.ts - lastTs < 15000) { by.set(last, (by.get(last) || 0) + 1); last = null; } }
+  for (const ev of events) { const f = ev.fields || {}; if (ev.type === 'dmg_dealt' && f.dmg && f.target) { last = f.target; lastTs = ev.ts; } else if (ev.type === 'exp' && f.exp && last && ev.ts - lastTs < 15000) { by.set(last, (by.get(last) || 0) + 1); last = null; } }
   const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
   $('stopSummary').innerHTML = `<div class="stop-pairs">`
     + `<div class="stat"><b>${dur(ms)}</b><span>czas sesji</span></div><div class="stat"><b>${fmt.n(sum.kills)}</b><span>zabitych potworów</span></div>`
@@ -150,5 +151,5 @@ async function askName(id, events) {
   });
 }
 
-L2GL.sessions = { summarize, summaryOf, label, renderList, select, rename, askName, list };
+L2GL.sessions = { summarize, summaryOf, renderList, select, rename, askName, list };
 })();

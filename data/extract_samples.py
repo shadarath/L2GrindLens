@@ -1,6 +1,9 @@
-"""Wyciąga pary (id, tekst) z próbek OCR okna "System Msg" (ocr/samples/*.txt),
+"""Wyciąga pary (id, tekst) z próbek OCR okna "System Msg" (../samples/*.txt, z dawnego zapisu próbek aplikacji),
 poprawia typowe pomyłki OCR w placeholderach, zapisuje systemmsg_reborn.tsv
 i buduje ../systemmsg.js = baza L2J (systemmsg.tsv) nadpisana wpisami z serwera.
+
+Bez nowych próbek przebudowuje ../systemmsg.js z systemmsg.tsv i dotychczasowego systemmsg_reborn.tsv.
+Kolejność przy odtwarzaniu baz: extract_systemmsg.py -> extract_samples.py -> build_msgset.py --js.
 
 Użycie: python extract_samples.py
 """

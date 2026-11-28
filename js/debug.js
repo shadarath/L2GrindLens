@@ -26,7 +26,7 @@ async function tick() {
     const now = new Date(), stamp = fmt.stamp(now), r = cap.region, [sw, sh] = L2GL.capture.srcSize();
     // 1. kolorowy wycinek czatu 1:1
     crop.width = Math.round(r.w); crop.height = Math.round(r.h);
-    crop.getContext('2d').drawImage(cap.source, r.x, r.y, r.w, r.h, 0, 0, crop.width, crop.height);
+    crop.getContext('2d', { willReadFrequently: true }).drawImage(cap.source, r.x, r.y, r.w, r.h, 0, 0, crop.width, crop.height);
     await L2GL.files.writeTo(state.dir, `${stamp}-crop.png`, await blob(crop, 'image/png'));
     // 2. maska tekstu tego wycinka (biały tekst na czarnym), z której powstają odciski linii
     const tm = L2GL.image.textMask(crop.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, crop.width, crop.height));
@@ -72,7 +72,7 @@ async function tick() {
       settings: { scale: L2GL.ocr.SCALE, fps: L2GL.ocr.FPS, playerName: $('playerName').value, shotsPerUse: +$('shotsPerUse').value, threshold: L2GL.ocr.THRESHOLD, limits: { ...L2GL.ocr.limits } },
       session: ocr.session, running: ocr.running, stats: { ...ocr.stats },
       sync: { unstable: ocr.unstable ? ocr.unstable.n : 0, scrolled: ocr.scrolled, held: ocr.held.length, recent: ocr.recent.length, watch: ocr.watch.length },
-      lastOcr: ocr.last ? { time: ocr.last.time, ms: ocr.last.ms, raw: ocr.last.raw, lines: ocr.last.lines } : null,
+      lastOcr: ocr.last ? { time: ocr.last.time, raw: ocr.last.raw, lines: ocr.last.lines } : null,
       lines: (ocr.lastLines || []).map(l => ({ y0: l.y0, y1: l.y1, ink: l.ink, color: l.color })),
       pending: ocr.pending.map(p => ({ y0: p.line.y0, idx: p.idx, miss: p.miss || 0, time: p.time, batch: p.batch || 0, reads: p.reads.map(read) })), openTail: ocr.openTail && ocr.openTail.text,
       watch: ocr.watch.slice(0, WATCH_MAX).map(w => ({ y0: w.line.y0, idx: w.idx, rank: w.rank, accN: w.accN, reads: w.reads.map(read), ev: { time: w.ev.time, type: w.ev.type, text: w.ev.text, rev: w.ev.fields.rev || 0, reason: w.ev.fields.reason || null } })),

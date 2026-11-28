@@ -14,7 +14,7 @@ function mountDashboard(containerId) {
   panel.q('btnCsv').addEventListener('click', run(() => files.exportCsv(panel.view), 'Eksport nie powiódł się: '));
   panel.q('btnUnknown').addEventListener('click', run(() => files.exportUnknown(panel.view), 'Eksport nie powiódł się: '));
   panel.q('btnSqlite').addEventListener('click', run(() => files.saveSqlite(false), 'Zapis SQLite nie powiódł się: '));
-  panel.q('btnFolder').addEventListener('click', run(async () => { const m = await files.pickFolder(); showFolder(); updateButtons(); return m; }, 'Nie udało się wybrać folderu: '));
+  panel.q('btnFolder').addEventListener('click', run(async () => { const m = await files.repickFolder(); showFolder(); updateButtons(); return m; }, 'Nie udało się wybrać folderu: '));
   return panel;
 }
 const current = mountDashboard('dashCurrent');
@@ -28,9 +28,11 @@ function showFolder() {
   const store = el.classList.contains('on')
     ? 'Zdarzenia sesji: baza IndexedDB przeglądarki dla tego adresu strony (w profilu przeglądarki, bez własnego pliku).'
     : 'Zdarzenia sesji: tylko w pamięci strony, znikną po jej zamknięciu.';
-  const copy = files.folderName()
+  const copy = files.folderGranted()
     ? `Kopia SQLite: ${files.folderName()}/l2grindlens.sqlite, odświeżana co minutę w trakcie sesji i przy zatrzymaniu (przeglądarka nie zdradza pełnej ścieżki folderu).`
-    : 'Kopia SQLite: folder danych nie wybrany, "Zapisz bazę SQLite" pobiera plik do Pobranych.';
+    : files.folderName()
+      ? `Kopia SQLite: folder ${files.folderName()} bez zgody na zapis, kopia się nie odświeża; wybierz folder ponownie ("Folder danych…").`
+      : 'Kopia SQLite: folder danych nie wybrany, "Zapisz bazę SQLite" pobiera plik do Pobranych.';
   el.title = store + '\n' + copy + (L2GL.db.openInfo ? '\n' + L2GL.db.openInfo : '');
 }
 
@@ -239,7 +241,7 @@ function loadSettings() {
   } catch (e) { $('storeState').textContent = 'magazyn: niedostępny, dane tylko w pamięci'; }
   // wybór źródła dopiero po połączeniu z magazynem: wcześniej przeglądarka otwierała okno wyboru z kilkusekundowym opóźnieniem
   $('btnShare').disabled = false; $('shareWait').hidden = true;
-  await files.restoreFolder();
+  try { await files.restoreFolder(); } catch (e) { console.warn('folder danych', e); }   // błąd nie blokuje dalszego startu
   showFolder();
   updateButtons();
   showTab(1);

@@ -1,5 +1,7 @@
 """Wyciąga komunikaty systemowe z SystemMessageId.java (L2J Mobius, High Five)
-do systemmsg.tsv (id<TAB>tekst, format --msgs sniffera) i ../systemmsg.js (dla strony OCR)."""
+do systemmsg.tsv (id<TAB>tekst) i ../systemmsg.js (sama baza L2J, bez poprawek serwera).
+Uwaga: nadpisuje ../systemmsg.js; po nim trzeba uruchomić extract_samples.py (poprawki serwera z próbek),
+a potem build_msgset.py --js (zestawy komunikatów są różnicami względem systemmsg.js)."""
 import json
 import os
 import re

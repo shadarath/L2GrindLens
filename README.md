@@ -8,7 +8,7 @@ plików: czyta tylko obraz okna udostępniony przez standardowe API przeglądark
 
 1. Uruchom grę w oknie lub w trybie borderless, z czatem systemowym w osobnym oknie.
 2. Wybierz okno gry i zaznacz myszą obszar czatu (zaznacz pełny panel, bez suwaka)
-3. Dobierz próg i powiększenie, aż podgląd pokaże czysty tekst
+3. Sprawdź w zakładce Podgląd OCR, czy obraz dla OCR i surowy odczyt pokazują czysty tekst
 4. Wpisz swój nick do rozpoznawania któe wpisy są twoje
 5. Przejdź do aktualnej sesji i zacznić marnować życie w swój ulubiony sposób, ale tym razem ze statystykami.
 

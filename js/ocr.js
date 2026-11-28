@@ -62,6 +62,10 @@ function ensureWorker() {
       await state.worker.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });   // 7 = jedna linia tekstu
       state.workerReady = true;
       status('Silnik OCR gotowy.', 'ok');
+    } catch (e) {
+      // połowicznie przygotowany silnik: zamknięty, następna próba tworzy go od nowa (bez drugiej instancji w tle)
+      if (state.worker) { state.worker.terminate().catch(() => {}); state.worker = null; }
+      throw e;
     } finally { state.workerPromise = null; }
   })();
   return state.workerPromise;
@@ -230,6 +234,7 @@ function minLine(w, W) {
  */
 async function watchLines(lines, shift, budget, img) {
   const keep = [], cands = [], revised = [];
+  if (lines.length) state.watch = state.watch.filter(w => w.first.w === lines[0].w);   // obszar zmieniony w trakcie sesji
   for (const w of state.watch) {
     const loc = locate(w, lines, shift);
     if (!loc) { if (!missed(w, lines, shift)) keep.push(w); continue; }   // chwilowo nie do poznania: czekamy; zniknęła: koniec obserwacji
@@ -351,7 +356,7 @@ function assemble(records) {
 
 /** Jedna klatka: linie z odciskami, dopasowanie do poprzedniej klatki, odczyt oczekujących, nowe do kolejki. */
 async function processFrame(frameTime) {
-  if (state.busy || !cap.source || !cap.region) return [];
+  if (!state.running || state.busy || !cap.source || !cap.region) return [];
   state.busy = true;
   const t0 = performance.now();
   try {
@@ -360,7 +365,7 @@ async function processFrame(frameTime) {
     if (L2GL.debug && L2GL.debug.state.running) L2GL.debug.recordFrame(img, frameTime);   // zapis każdej klatki (opcja debug)
     const tm = L2GL.image.textMask(img);
     const lines = L2GL.image.segmentLines(tm);
-    state.lastMask = tm; state.lastLines = lines;
+    state.lastLines = lines;
 
     // 1. dopasowanie do klatki odniesienia. Klatka, która nie pasuje, nie zmienia niczego i jest pomijana: ruch
     // kamery potrafi na chwilę zepsuć maskę tekstu (tło za czatem), a taka klatka wzięta za odniesienie sprawiała,
@@ -469,8 +474,11 @@ function stopLive() { if (L2GL.lineFrames) L2GL.lineFrames.pause(); clearInterva
 
 // ---------- pętla nasłuchu ----------
 async function start() {
+  // drugi Start w trakcie ładowania silnika uruchamiał drugi zegar klatek, który działał dalej po Stop
+  if (state.running || state.starting) return;
+  state.starting = true;
+  try { await ensureWorker(); } finally { state.starting = false; }
   if (state.running) return;
-  await ensureWorker();
   state.running = true;
   state.session = new Date().toISOString(); state.sessionCount = 0;
   state.prevLines = null; state.unstable = null; state.scrolled = false; state.pending = []; state.held = []; state.recent = []; state.watch = []; state.batchSeq = 0;
@@ -496,7 +504,12 @@ async function flush() {
   state.watch = [];
 }
 async function stop() {
-  if (!state.running) return;
+  // drugi Stop (albo koniec udostępniania okna) w trakcie dokańczania odczytów dublował ostatnie zdarzenia
+  if (!state.running || state.stopping) return;
+  state.stopping = true;
+  try { await stopNow(); } finally { state.stopping = false; }
+}
+async function stopNow() {
   clearInterval(state.timer); clearInterval(state.autosaveTimer); state.timer = state.autosaveTimer = null;
   while (state.busy) await new Promise(r => setTimeout(r, 50));
   try { await flush(); } catch (e) { status('Błąd OCR przy zatrzymaniu: ' + e.message, 'bad'); }

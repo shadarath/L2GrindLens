@@ -85,10 +85,11 @@ E.replay = async ({ dir = 'samples/debug/2026-11-15_22-07-20/', maxFrames = Infi
   const c = document.createElement('canvas'), x = c.getContext('2d');
   const ocr = L2GL.ocr, st = ocr.state, events = [];
   const saved = { db: { ...L2GL.db }, hooks: { ...ocr.hooks } };
-  L2GL.db.add = async e => e; L2GL.db.put = async e => e; L2GL.db.putSession = async () => {};
+  L2GL.db.add = async e => e; L2GL.db.put = async e => e; L2GL.db.putSession = async () => {}; L2GL.db.patchSession = async () => {};
+  const prevState = { session: st.session, sessionCount: st.sessionCount, running: st.running };
   ocr.hooks.onEvents = evs => { events.push(...evs); }; ocr.hooks.onEventsUpdated = () => {}; ocr.hooks.onFrame = () => {};
   await ocr.ensureWorker();
-  Object.assign(st, { session: 'eval', sessionCount: 0, prevLines: null, unstable: null, scrolled: false, pending: [], held: [], recent: [], watch: [], batchSeq: 0, revLog: [], dropLog: [], openTail: null, last: null,
+  Object.assign(st, { running: true, session: 'eval', sessionCount: 0, prevLines: null, unstable: null, scrolled: false, pending: [], held: [], recent: [], watch: [], batchSeq: 0, revLog: [], dropLog: [], openTail: null, last: null,
     stats: { frames: 0, ocr: 0, ocrMsTotal: 0, frameMsTotal: 0, aligned: 0, unaligned: 0, resyncs: 0, dropped: 0, retries: 0, rereads: 0, minReads: 0, revisions: 0, lost: 0 } });
   const src = { cap: L2GL.capture.state.source, region: L2GL.capture.state.region };
   L2GL.capture.state.source = c;
@@ -110,7 +111,7 @@ E.replay = async ({ dir = 'samples/debug/2026-11-15_22-07-20/', maxFrames = Infi
     }
     await ocr.flush();
   } finally {
-    Object.assign(L2GL.db, saved.db); Object.assign(ocr.hooks, saved.hooks);
+    Object.assign(L2GL.db, saved.db); Object.assign(ocr.hooks, saved.hooks); Object.assign(st, prevState);
     L2GL.capture.state.source = src.cap; L2GL.capture.state.region = src.region;
   }
   const unk = events.filter(L2GL.isUnknown), confs = events.map(e => e.fields && e.fields.ocr).filter(v => v !== undefined);

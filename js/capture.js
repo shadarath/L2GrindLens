@@ -32,14 +32,15 @@ function drawPreview() {
 }
 
 function toSrc(e) {
-  const b = preview.getBoundingClientRect(), [sw] = srcSize(), k = sw / b.width;
-  return { x: Math.max(0, (e.clientX - b.left) * k), y: Math.max(0, (e.clientY - b.top) * k) };
+  // w granicach obrazu: obszar wyciągnięty za krawędź zapisywał się, ale nie dawał się potem przywrócić
+  const b = preview.getBoundingClientRect(), [sw, sh] = srcSize(), k = sw / b.width;
+  return { x: Math.min(sw, Math.max(0, (e.clientX - b.left) * k)), y: Math.min(sh, Math.max(0, (e.clientY - b.top) * k)) };
 }
 
 function setRegion(r, remember) {
   state.region = r;
   $('regionInfo').textContent = r ? `${r.w}×${r.h} przy (${r.x}, ${r.y})` : 'nie zaznaczony';
-  if (remember && r && state.kind !== 'sample') settings.set('region', r);
+  if (remember && r && state.kind === 'video') settings.set('region', r);   // zapamiętywany tylko obszar okna gry, nie obrazu testowego
   drawPreview(); emit();
 }
 

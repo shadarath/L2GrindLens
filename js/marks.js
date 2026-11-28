@@ -59,11 +59,21 @@ async function save() {
       const id = await db.add(ev); if (id !== undefined) ev.id = id;
       const st = L2GL.ocr.state; st.sessionCount++;
       db.patchSession({ id: ev.session, end: Date.now(), count: st.sessionCount }).catch(() => {});
-      D.addEvents(panel, [ev]); D.scheduleRender(panel, true);   // znacznik od razu widoczny na pasku
+      D.addEvents(panel, [ev]);
+      // znacznik ma czas kliknięcia, a zapisuje się po okienku: na swoje miejsce w kolejności czasu
+      const evs = panel.view.events;
+      if (evs.length > 1 && evs[evs.length - 1] === ev && evs[evs.length - 2].ts > ev.ts) { evs.sort((a, b) => a.ts - b.ts); D.redrawLog(panel); }
+      D.scheduleRender(panel, true);   // znacznik od razu widoczny na pasku
       status(`Znacznik „${label}” dodany.`, 'ok');
     } else {
       await db.put(ev);
-      for (const p of [D.current, D.history]) if (p && p.view.events.includes(ev)) { D.redrawLog(p); D.scheduleRender(p, true); }
+      // ta sama sesja bywa w obu widokach jako osobne obiekty (aktualna i historia): zmiana w obu
+      for (const p of [D.current, D.history]) {
+        const other = p && p.view.events.find(e => e === ev || (ev.id !== undefined && e.id === ev.id));
+        if (!other) continue;
+        if (other !== ev) { other.text = ev.text; other.fields = { ...ev.fields }; }
+        D.redrawLog(p); D.scheduleRender(p, true);
+      }
     }
   } catch (e) { status('Zapis znacznika: ' + e.message, 'bad'); }
 }
@@ -77,7 +87,7 @@ async function remove() {
     if (ev.id !== undefined) await db.deleteEvent(ev.id);
     for (const p of [D.current, D.history]) {
       if (!p) continue;
-      const i = p.view.events.indexOf(ev);
+      const i = p.view.events.findIndex(e => e === ev || (ev.id !== undefined && e.id === ev.id));
       if (i >= 0) { p.view.events.splice(i, 1); D.redrawLog(p); D.scheduleRender(p, true); }
     }
     // liczba zdarzeń w rekordzie sesji (od niej zależy aktualność podsumowania w historii)

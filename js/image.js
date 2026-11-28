@@ -195,12 +195,6 @@ function alignFrames(prev, cur, threshold = 0.25) {
 function presentIn(line, lines, threshold = 0.25) {
   return lines.some(l => lineDistance(line, l) < threshold);
 }
-/** Najbliższa linia w klatce (poniżej progu) albo null. */
-function findIn(line, lines, threshold = 0.25) {
-  let best = null, bd = threshold;
-  for (const l of lines) { const d = lineDistance(line, l); if (d < bd) { bd = d; best = l; } }
-  return best;
-}
 
 /**
  * Obraz linii dla silnika OCR: ciemny tekst na białym tle, powiększony, z marginesem. Jasność jest normalizowana
@@ -297,5 +291,5 @@ function grabRegion(source, region, canvas) {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-L2GL.image = { opts, textMask, segmentLines, lineDistance, alignFrames, presentIn, findIn, renderLine, showMask, showOcrInput, showRaw: fitInto, grabRegion };
+L2GL.image = { opts, textMask, segmentLines, lineDistance, alignFrames, presentIn, renderLine, showMask, showOcrInput, showRaw: fitInto, grabRegion };
 })();

@@ -135,5 +135,7 @@ def build_js():
 
 if __name__ == '__main__':
     if sys.argv[1:2] != ['--js']:
+        if len(sys.argv) < 3:
+            sys.exit(__doc__)
         build_set(sys.argv[1], sys.argv[2])
     build_js()

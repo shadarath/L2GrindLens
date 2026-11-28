@@ -1,4 +1,4 @@
-/* Układ: pasek nagłówka, nawigacja po trzech krokach, jeden panel kroku na raz. Dashboard: kafelki, siatka wykresów, dziennik. */
+/* Układ: pasek nagłówka, nawigacja po zakładkach, jedna zakładka na raz. Dashboard: panele okresów, linia czasu, siatka wykresów, dziennik. */
 :root {
   --bg: #f1efe9; --panel: #ffffff; --fg: #1f1d19; --muted: #6d6a62; --line: #d9d5ca;
   --accent: #a84b22; --accent-fg: #ffffff; --ok: #2c7a4b; --warn: #a8731c; --bad: #ad3328;
@@ -53,7 +53,6 @@ button:disabled { opacity: .5; cursor: default; }
 label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 input[type=number], input[type=text], select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); }
 input[type=number], select { width: 5.5em; }
-input[type=range] { width: 120px; }
 #preview { width: 100%; max-width: 100%; display: block; background: #000; border-radius: 4px; cursor: crosshair; touch-action: none; }
 #ocrView { max-width: 100%; display: block; background: #fff; border: 1px solid var(--line); }
 .hint { color: var(--muted); font-size: 12.5px; }
@@ -65,18 +64,12 @@ input[type=range] { width: 120px; }
 .ev .t { color: var(--muted); }
 .ev .k { font-weight: 600; }
 .k.dmg_dealt, .k.crit { color: var(--accent); } .k.dmg_received { color: var(--bad); } .k.exp { color: var(--warn); } .k.item { color: var(--ok); }
-.k.other, .k.msg, .k.dmg_other, .k.cooldown, .k.cast_fail, .k.sweep_fail, .k.use_item, .k.range, .k.resource, .k.skill { color: var(--muted); font-weight: 400; }
+.k.other, .k.msg, .k.dmg_other, .k.crit_other, .k.cooldown, .k.cast_fail, .k.sweep_fail, .k.use_item, .k.range, .k.resource, .k.skill { color: var(--muted); font-weight: 400; }
 .k.level_up { color: var(--ok); } .k.death { color: var(--bad); }
 .k .t { font-weight: 400; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.tile b { display: block; font-size: 20px; }
-.tile span { color: var(--muted); font-size: 12px; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
 .chart { position: relative; height: 240px; }
 .chart canvas { max-width: 100%; }
-textarea { width: 100%; min-height: 150px; font: 12px/1.4 var(--mono); border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); padding: 6px; resize: vertical; }
-details summary { cursor: pointer; color: var(--muted); }
-#patternsErr { color: var(--bad); font-size: 12.5px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .pill.on { border-color: var(--ok); color: var(--ok); }
 table.loot { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }

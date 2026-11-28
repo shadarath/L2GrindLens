@@ -175,6 +175,8 @@ const ACCEPT = 0.25;   // maksymalny koszt na literę stałą szablonu
 /** Dopuszczalny koszt dopasowania: krótkie szablony (np. "Use $s1") prawie bez błędów, długie do ACCEPT na literę. */
 const acceptCost = literal => literal < 6 ? 0.5 : literal < 10 ? 1 : literal < 20 ? 0.2 * literal : ACCEPT * literal;
 
+/** Pierwszeństwo przy tej samej treści: typ zdarzenia (nie zwykły komunikat) przed zmianą użytkownika. */
+const dupRank = id => (MSG_TYPES[id] && MSG_TYPES[id][0] !== 'msg' ? 2 : 0) + (user[id] ? 1 : 0);
 function build(dbm) {
   if (dbm) baseMsgs = dbm;
   templates.length = 0; candCache.clear();
@@ -184,7 +186,7 @@ function build(dbm) {
   const texts = mergedTexts(), byText = new Map();
   for (const [idStr, raw] of Object.entries(texts)) {
     const k = normText(raw), prev = byText.get(k);
-    if (prev === undefined || (!MSG_TYPES[prev] && MSG_TYPES[idStr])) byText.set(k, idStr);
+    if (prev === undefined || dupRank(idStr) > dupRank(prev)) byText.set(k, idStr);
   }
   const keep = new Set(byText.values());
   for (const [idStr, raw] of Object.entries(texts)) {
@@ -375,13 +377,14 @@ function fromMatch(m) {
       } else if (NAME_FIELDS.test(name)) {
         if (name !== 'item' && name !== 'skill' && isPlayer(v)) { fields[name] = opts.playerName.trim(); continue; }
         const c = canon(v, DICT_FOR[name]);
+        let alt = null;
         if (c) { fields[name] = c.name; fields[name + 'Id'] = c.id; if (DICT_FOR[name] === 'monsters') noteMonster(c.id); }
-        else if (name === 'item' && canon(v, 'skills')) {
+        else if (name === 'item' && (alt = canon(v, 'skills'))) {
           // "You have earned Weapon Mastery.": ten sam szablon co zdobycie przedmiotu, ale nazwa jest umiejętnością
-          const sk = canon(v, 'skills'); fields.skill = sk.name; fields.skillId = sk.id; type = 'msg';
-        } else if (name === 'skill' && canon(v, 'items')) {
+          fields.skill = alt.name; fields.skillId = alt.id; type = 'msg';
+        } else if (name === 'skill' && (alt = canon(v, 'items'))) {
           // "You use Scroll of Escape.": ten sam szablon co użycie umiejętności, ale nazwa jest przedmiotem
-          const it = canon(v, 'items'); fields.item = it.name; fields.itemId = it.id; type = 'use_item';
+          fields.item = alt.name; fields.itemId = alt.id; type = 'use_item';
         } else {
           if (!validName(v)) return null;
           fields[name] = v;
@@ -394,6 +397,8 @@ function fromMatch(m) {
       if (type === 'dmg_dealt' && fields.src && fields.src !== me) type = 'dmg_other';
       if (type === 'dmg_received' && fields.target && fields.target !== me) type = 'dmg_other';
       if (type === 'item_party' && fields.spoil && fields.who === me) { type = 'item'; delete fields.who; }
+      // "$c1 landed a critical hit!" innej postaci: nie do procentu krytyków gracza
+      if (type === 'crit' && fields.src && fields.src !== me) type = 'crit_other';
     }
   } else {
     for (const [k, v] of Object.entries(m.groups)) if (v) fields[k] = v;
@@ -443,9 +448,9 @@ function templateInfo(id) {
   return { id: +id, base, text: u && u.text ? u.text : base, type: def ? def[0] : 'msg', fields: def ? { ...def[1] } : {},
     baseType: bdef ? bdef[0] : 'msg', baseFields: bdef ? { ...bdef[1] } : {}, user: u, own: +id >= USER_ID && base === null };
 }
-/** Szablony pasujące do zapytania (fragment treści albo numer), najpierw zmienione przez użytkownika. */
 // typy zdarzeń, z których dashboard liczy statystyki (obrażenia, krytyki, XP, łupy, zużyte shoty, zabite potwory)
 const STAT_TYPES = new Set(['dmg_dealt', 'dmg_received', 'crit', 'exp', 'item', 'item_party', 'shot']);
+/** Szablony pasujące do zapytania (fragment treści albo numer), najpierw zmienione przez użytkownika. */
 function searchTemplates(q, onlyUser, limit = 40, onlyStats = false) {
   const ids = new Set([...Object.keys(setTexts()), ...Object.keys(user)]);
   q = (q || '').trim().toLowerCase();

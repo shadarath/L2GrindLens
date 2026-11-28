@@ -1,6 +1,5 @@
 // Folder danych (File System Access API), zapis próbek, eksport JSONL/CSV i bazy SQLite (sql.js).
 (() => {
-const { $, status, fmt } = L2GL;
 let dirHandle = null, SQL = null, granted = false;   // granted: jest zgoda na zapis do dirHandle (bez pytania)
 
 async function restoreFolder() {
@@ -79,7 +78,8 @@ async function saveSqlite(quiet) {
            dmg INTEGER, exp INTEGER, sp INTEGER, qty INTEGER, item TEXT, src TEXT, target TEXT, skill TEXT, text TEXT, fields TEXT);
          CREATE INDEX ix_events_session ON events(session); CREATE INDEX ix_events_ts ON events(ts);`);
   const ps = d.prepare('INSERT INTO sessions VALUES (?,?,?,?,?)');
-  for (const s of sessions) ps.run([s.id, new Date(s.start).toISOString(), new Date(s.end).toISOString(), s.count, s.name || null]);
+  const iso = t => Number.isFinite(t) ? new Date(t).toISOString() : null;   // rekord z uszkodzoną datą nie wywraca eksportu
+  for (const s of sessions) ps.run([s.id, iso(s.start), iso(s.end), s.count, s.name || null]);
   ps.free();
   const pe = d.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   for (const e of events) {
@@ -93,13 +93,15 @@ async function saveSqlite(quiet) {
 }
 
 /** Cichy zapis bazy do folderu danych, jeśli jest wybrany (co minutę w trakcie sesji i przy zatrzymaniu). */
-function autosave() { if (dirHandle) saveSqlite(true).catch(() => {}); }
+// tylko z zgodą na zapis: bez niej cała baza budowała się w pamięci co minutę, żeby i tak się nie zapisać
+function autosave() { if (dirHandle && granted) saveSqlite(true).catch(() => {}); }
 
 function sessionTag(view) { return view.session ? view.session.replace(/[:.]/g, '-').slice(0, 19) : 'sesja'; }
 function jsonl(view) { return view.events.map(e => JSON.stringify(e)).join('\n') + '\n'; }
 function csv(view) {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  return 'time,type,msg_id,dmg,exp,sp,qty,item,src,target,text\n' + view.events.map(e => { const f = e.fields || {}; return [e.time, e.type, f.id, f.dmg, f.exp, f.sp, f.qty, f.item, f.src, f.target, e.text].map(q).join(','); }).join('\n') + '\n';
+  // nowe kolumny na końcu, żeby dotychczasowe zostały na swoich miejscach
+  return 'time,type,msg_id,dmg,exp,sp,qty,item,src,target,text,who,skill,reason,fields\n' + view.events.map(e => { const f = e.fields || {}; return [e.time, e.type, f.id, f.dmg, f.exp, f.sp, f.qty, f.item, f.src, f.target, e.text, f.who, f.skill, f.reason, JSON.stringify(f)].map(q).join(','); }).join('\n') + '\n';
 }
 /** Eksport zdarzeń widoku (sesji) dashboardu. */
 async function exportJsonl(view) { const w = await writeFile(`events-${sessionTag(view)}.jsonl`, new Blob([jsonl(view)], { type: 'text/plain' }), true); return w === 'folder' ? 'Zapisano JSONL w folderze danych.' : 'Pobrano JSONL.'; }

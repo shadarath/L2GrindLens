@@ -45,18 +45,20 @@ const db = {
   async clearSession(id) {
     if (!this.ok) return;
     const tx = this.h.transaction(['events', 'sessions'], 'readwrite');
+    // gotowe dopiero po zatwierdzeniu transakcji (wcześniej "usunięta" mimo przerwanego usuwania)
+    const done = new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('przerwane')); });
     tx.objectStore('sessions').delete(id);
-    const idx = tx.objectStore('events').index('session');
-    await new Promise((res, rej) => {
-      const c = idx.openKeyCursor(IDBKeyRange.only(id));
-      c.onsuccess = () => { const cur = c.result; if (!cur) return res(); tx.objectStore('events').delete(cur.primaryKey); cur.continue(); };
-      c.onerror = () => rej(c.error);
-    });
+    const c = tx.objectStore('events').index('session').openKeyCursor(IDBKeyRange.only(id));
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; tx.objectStore('events').delete(cur.primaryKey); cur.continue(); };
+    await done;
   },
   async clearAll() {
     if (!this.ok) return;
-    await this.req(this.st('events', 'readwrite').clear());
-    await this.req(this.st('sessions', 'readwrite').clear());
+    // jedna transakcja: błąd w połowie nie zostawia sesji bez zdarzeń
+    const tx = this.h.transaction(['events', 'sessions'], 'readwrite');
+    const done = new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('przerwane')); });
+    tx.objectStore('events').clear(); tx.objectStore('sessions').clear();
+    await done;
   },
 
   kvGet(key) { return this.ok ? this.req(this.st('kv').get(key)).then(r => r && r.value) : Promise.resolve(undefined); },
