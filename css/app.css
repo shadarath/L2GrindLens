@@ -119,8 +119,6 @@ table.loot td.num, table.loot th.num { text-align: right; }
 /* tekst nie rozpycha wiersza: ma wysokość obrazów obok i przewija się w środku */
 .ocr-pane pre.pane-box { flex: 1 1 auto; contain: size; min-height: 160px; margin: 0; padding: 6px 8px; overflow: auto; background: transparent; font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .ocr-pane pre.pane-box { contain: none; max-height: 60vh; } }
-details.line-frames { margin-top: 12px; }
-details.line-frames > summary { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
 .lf-rows { display: grid; grid-template-columns: 120px repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr); gap: 4px 12px; align-items: center; }
 .lf-sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
 .lf-read { font: 12px/1.3 var(--mono); color: var(--fg); overflow-wrap: anywhere; }
@@ -153,9 +151,6 @@ h2 button.mini { font-size: 12px; padding: 2px 8px; margin-left: 6px; text-trans
 .timeline canvas { display: block; width: 100%; height: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; touch-action: none; user-select: none; }
 .period.sel { border-color: var(--accent); }
 /* narzędzia debugowania: zwinięte to jeden napis w górnym wierszu, rozwinięte wysuwają panel pod spodem (bez rozpychania wiersza) */
-details.debug-tools { position: relative; }
-details.debug-tools summary { font-size: 12px; color: var(--muted); width: max-content; }
-details.debug-tools .row { position: absolute; right: 0; top: 100%; margin-top: 6px; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: nowrap; flex-wrap: nowrap; }
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

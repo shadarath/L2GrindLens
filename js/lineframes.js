@@ -58,7 +58,7 @@ function combine(strips, kind) {
 /** Klatka z podglądu na żywo (img: wycinek 1:1, tm: maska) i płótna podglądu do zaznaczenia śledzonej linii. */
 function feed(img, tm, views) {
   const box = $('lineFrames');
-  if (!box || !box.open) { st.prev = null; return; }
+  if (!box || box.closest('[hidden]')) { st.prev = null; return; }
   const im = L2GL.image, h = L2GL.ocr.trackHelpers, lines = im.segmentLines(tm);
   st.regionH = tm.h;
   const al = st.prev ? im.alignFrames(st.prev, lines, L2GL.ocr.THRESHOLD) : null;
@@ -162,12 +162,11 @@ function fillReads() {
 
 function init() {
   const box = $('lineFrames'); if (!box) return;
-  box.addEventListener('toggle', () => { st.prev = null; if (!box.open) st.track = null; });
   $('lfNewest').addEventListener('click', () => { st.track = null; st.prev = null; });
   for (const id of ['ocrRaw', 'ocrMask', 'ocrView']) {
     const c = $(id);
     c.addEventListener('click', e => {
-      if (!box.open || !st.regionH) return;
+      if (!st.regionH) return;
       st.pick = Math.floor(e.offsetY / c.clientHeight * st.regionH);
     });
   }

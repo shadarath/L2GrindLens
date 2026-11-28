@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261128k">
+<link rel="stylesheet" href="css/app.css?v=20261128l">
 </head>
 <body>
 <header>
@@ -69,11 +69,20 @@
         <div class="ocr-pane"><h3>Obraz dla OCR <span class="help" tabindex="0" data-tip="Kolejne linie tak, jak trafiają do silnika odczytu: ciemny tekst na białym tle, każda na swoim miejscu w wycinku.">?</span></h3><div class="pane-box"><canvas id="ocrView" width="200" height="60"></canvas></div></div>
         <div class="ocr-pane"><h3>Surowy odczyt <span class="help" tabindex="0" data-tip="Tekst z silnika odczytu, w nawiasie pewność 0-100. Bez nasłuchu: całe widoczne okno czatu, w trakcie nasłuchu: ostatnie nowe linie.">?</span></h3><pre id="rawOcr" class="pane-box"></pre></div>
       </div>
-      <details id="lineFrames" class="line-frames">
-        <summary>Klatki jednej linii <span class="help" tabindex="0" data-tip="Jedna linia czatu śledzona przez kolejne klatki: nowy zrzut, gdy tło pod nią się zmieni (czat się przewinął albo scena się ruszyła), do 16 zrzutów. Przy każdym wycinek, maska, obraz dla OCR i odczyt; u góry wynik połączenia wszystkich: minimum (tak łączy potok: tekst jest jasny w każdej klatce, tło przyjmuje najciemniejszą wersję) i mediana dla porównania. ● oznacza zrzuty, które wziąłby potok (liczy tylko klatki z inną maską linii). Domyślnie najnowsza linia; kliknięcie linii na obrazach wyżej wybiera inną.">?</span></summary>
-        <div class="row" style="margin:6px 0"><span id="lfInfo" class="hint" style="flex:1"></span><button id="lfNewest" class="mini">Śledź najnowszą linię</button></div>
-        <div id="lfRows" class="lf-rows"></div>
-      </details>
+    </section>
+    <section id="lineFrames">
+      <h2>Klatki jednej linii <span class="help" tabindex="0" data-tip="Jedna linia czatu śledzona przez kolejne klatki: nowy zrzut, gdy tło pod nią się zmieni (czat się przewinął albo scena się ruszyła), do 16 zrzutów. Przy każdym wycinek, maska, obraz dla OCR i odczyt; u góry wynik połączenia wszystkich: minimum (tak łączy potok: tekst jest jasny w każdej klatce, tło przyjmuje najciemniejszą wersję) i mediana dla porównania. ● oznacza zrzuty, które wziąłby potok (liczy tylko klatki z inną maską linii). Domyślnie najnowsza linia; kliknięcie linii na obrazach wyżej wybiera inną.">?</span></h2>
+      <div class="row" style="margin:0 0 8px"><span id="lfInfo" class="hint" style="flex:1"></span><button id="lfNewest" class="mini">Śledź najnowszą linię</button></div>
+      <div id="lfRows" class="lf-rows"></div>
+    </section>
+    <section>
+      <h2>Narzędzia debugowania</h2>
+      <div class="row">
+        <button id="btnDebug" disabled title="Co 10 s zapisuje do folderu danych zrzut czatu, maskę tekstu i wpis dziennika (odczyty, obserwowane linie, poprawki wstecz, zdarzenia), co minutę pełną klatkę okna i serię 8 kolejnych klatek czatu. Około 300 MB na godzinę. Przydaje się, gdy coś czyta się źle: z próbek można poprawić rozpoznawanie.">Debug: zbieraj próbki</button>
+        <label class="hint" title="Zapisuje każdą klatkę wycinka czatu, jaką dostaje potok (4 na sekundę), bez kompresji, w paczkach rec-*.bin po 60 klatek. Około 100 MB na minutę. Do testów łączenia wielu klatek tej samej linii."><input type="checkbox" id="debugRec"> każda klatka (100 MB/min)</label>
+        <span id="debugState" class="pill">debug wyłączony</span>
+      </div>
+      <p class="hint" style="margin-bottom:0">Zbieranie próbek zapisuje do folderu danych co 10 s zrzut czatu, maskę i wpis dziennika, a co minutę pełną klatkę okna i serię 8 kolejnych klatek (ok. 300 MB na godzinę). „Każda klatka” dokłada surowe klatki czatu 4 razy na sekundę (ok. 100 MB na minutę). Próbki zbierają się w trakcie nasłuchu; przydają się, gdy coś czyta się źle.</p>
     </section>
     <div class="row next"><span style="flex:1"></span><button id="btnNext2" class="primary">Przejdź do aktualnej sesji</button></div>
   </div>
@@ -117,14 +126,6 @@
         <b id="sessionDur" class="dur" title="czas sesji">–</b>
         <span id="currentInfo" class="hint"></span>
         <span style="flex:1"></span>
-        <details class="debug-tools">
-          <summary>Narzędzia debugowania</summary>
-          <div class="row">
-          <button id="btnDebug" disabled title="Co 10 s zapisuje do folderu danych zrzut czatu, maskę tekstu i wpis dziennika (odczyty, obserwowane linie, poprawki wstecz, zdarzenia), co minutę pełną klatkę okna i serię 8 kolejnych klatek czatu. Około 300 MB na godzinę. Przydaje się, gdy coś czyta się źle: z próbek można poprawić rozpoznawanie.">Debug: zbieraj próbki</button>
-          <label class="hint" title="Zapisuje każdą klatkę wycinka czatu, jaką dostaje potok (4 na sekundę), bez kompresji, w paczkach rec-*.bin po 60 klatek. Około 100 MB na minutę. Do testów łączenia wielu klatek tej samej linii."><input type="checkbox" id="debugRec"> każda klatka (100 MB/min)</label>
-          <span id="debugState" class="pill">debug wyłączony</span>
-          </div>
-        </details>
         <span id="liveState" class="pill">zatrzymany</span>
       </div>
     </section>
@@ -196,23 +197,23 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261128k"></script>
-<script src="gamedata.js?v=20261128k"></script>
+<script src="systemmsg.js?v=20261128l"></script>
+<script src="gamedata.js?v=20261128l"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261128k"></script>
-<script src="js/messages.js?v=20261128k"></script>
-<script src="js/lines.js?v=20261128k"></script>
-<script src="js/image.js?v=20261128k"></script>
-<script src="js/storage.js?v=20261128k"></script>
-<script src="js/capture.js?v=20261128k"></script>
-<script src="js/ocr.js?v=20261128k"></script>
+<script src="js/core.js?v=20261128l"></script>
+<script src="js/messages.js?v=20261128l"></script>
+<script src="js/lines.js?v=20261128l"></script>
+<script src="js/image.js?v=20261128l"></script>
+<script src="js/storage.js?v=20261128l"></script>
+<script src="js/capture.js?v=20261128l"></script>
+<script src="js/ocr.js?v=20261128l"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261128k"></script>
-<script src="js/dashboard.js?v=20261128k"></script>
-<script src="js/files.js?v=20261128k"></script>
-<script src="js/lineframes.js?v=20261128k"></script>
-<script src="js/debug.js?v=20261128k"></script>
-<script src="js/app.js?v=20261128k"></script>
+<script src="js/timeline.js?v=20261128l"></script>
+<script src="js/dashboard.js?v=20261128l"></script>
+<script src="js/files.js?v=20261128l"></script>
+<script src="js/lineframes.js?v=20261128l"></script>
+<script src="js/debug.js?v=20261128l"></script>
+<script src="js/app.js?v=20261128l"></script>
 </body>
 </html>

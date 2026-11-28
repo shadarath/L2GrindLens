@@ -438,7 +438,7 @@ function startLive(views) {
     if (views.raw) L2GL.image.showRaw(grab, views.raw);   // grabRegion zostawia wycinek 1:1 na płótnie grab
     if (views.mask) L2GL.image.showMask(tm, views.mask);
     if (views.ocr) L2GL.image.showOcrInput(tm, views.ocr);
-    if (L2GL.lineFrames) L2GL.lineFrames.feed(img, tm, views);   // panel "Klatki jednej linii" (gdy rozwinięty)
+    if (L2GL.lineFrames) L2GL.lineFrames.feed(img, tm, views);   // panel "Klatki jednej linii"
   }, 250);
   // Bez nasłuchu "surowy wynik OCR" pokazuje odczyt całego widocznego okna czatu: za pierwszym razem wszystkie
   // linie, potem tylko nowe (odciski linii i nałożenie klatek jak w potoku, teksty niezmienionych linii zostają).
