@@ -6,6 +6,7 @@
 const { cssVar } = L2GL;
 const H = 56, SNAP = 4, GRIP = 7, MIN_SPAN = 60000;   // wysokość, zasięg przylegania do końca (px), zasięg uchwytu (px), minimalna szerokość ramki
 const ICON = 14;   // miniaturka przedmiotu przy znaczniku (px)
+const MARK_H = 24;   // własny znacznik: zakładka szerokości ICON, wyższa od miniatur, rysowana nad nimi
 const icons = new Map();   // nazwa ikony -> Image (wspólna dla pasków)
 
 /**
@@ -13,15 +14,15 @@ const icons = new Map();   // nazwa ikony -> Image (wspólna dla pasków)
  * Tryb ramki: all (obie krawędzie na końcach: rośnie z sesją), tail (prawa na końcu: stała szerokość, podąża
  * za najnowszymi), fixed (stoi w miejscu).
  */
-function create(canvas, { onChange }) {
-  const tl = { canvas, start: 0, end: 1, from: 0, to: 1, mode: 'all', xp: [], profit: [], markers: [], drag: null };
+function create(canvas, { onChange, onMark }) {
+  const tl = { canvas, start: 0, end: 1, from: 0, to: 1, mode: 'all', xp: [], profit: [], markers: [], marks: [], drag: null };
   const ctx = canvas.getContext('2d');
   const width = () => canvas.clientWidth || 600;
   const toX = t => (t - tl.start) / Math.max(tl.end - tl.start, 1) * width();
   const toT = x => tl.start + x / width() * (tl.end - tl.start);
 
   /** Dane z przeliczenia dashboardu: zakres sesji, punkty (wartości na godzinę) i znaczniki {ts, label}. */
-  tl.setData = ({ start, end, xp, profit, markers }) => { tl.start = start; tl.end = Math.max(end, start + 1); tl.xp = xp; tl.profit = profit; tl.markers = markers; };
+  tl.setData = ({ start, end, xp, profit, markers, marks }) => { tl.start = start; tl.end = Math.max(end, start + 1); tl.xp = xp; tl.profit = profit; tl.markers = markers; tl.marks = marks || []; };
   /** Dosuwa ramkę do nowego końca sesji według trybu; zwraca zakres. Nie rusza ramki w trakcie przeciągania. */
   tl.advance = () => {
     if (!tl.drag) {
@@ -64,6 +65,14 @@ function create(canvas, { onChange }) {
       if (img && img.complete && img.naturalWidth) ctx.drawImage(img, Math.round(x - ICON / 2), 0, ICON, ICON);
       else { ctx.fillStyle = cssVar('--warn'); ctx.beginPath(); ctx.moveTo(x - 4, 1); ctx.lineTo(x + 4, 1); ctx.lineTo(x, 8); ctx.closePath(); ctx.fill(); }
     }
+    // własne znaczniki: zakładka w wybranym kolorze nad miniaturami, pod nią cienka linia przez wykres
+    for (const m of tl.marks) {
+      const x = Math.round(toX(m.ts)) + 0.5, l = x - ICON / 2, r = x + ICON / 2;
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = m.color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, MARK_H - 5); ctx.lineTo(x, H); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(l, 0); ctx.lineTo(r, 0); ctx.lineTo(r, MARK_H); ctx.lineTo(x, MARK_H - 6); ctx.lineTo(l, MARK_H); ctx.closePath();
+      ctx.fillStyle = m.color; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+    }
     // ramka: przyciemnienie poza zakresem, krawędzie i uchwyty
     const x1 = toX(tl.from), x2 = toX(tl.to);
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, x1, H); ctx.fillRect(x2, 0, w - x2, H);
@@ -83,8 +92,13 @@ function create(canvas, { onChange }) {
     return 'new';
   };
   const px = e => Math.max(0, Math.min(width(), e.clientX - canvas.getBoundingClientRect().left));
+  const py = e => e.clientY - canvas.getBoundingClientRect().top;
+  /** Własny znacznik pod wskaźnikiem (zakładka u góry paska); przy nakładaniu się wygrywa późniejszy, bo jest na wierzchu. */
+  const markAt = (x, y) => { if (y > MARK_H + 1) return null; for (let i = tl.marks.length - 1; i >= 0; i--) if (Math.abs(toX(tl.marks[i].ts) - x) <= ICON / 2 + 1) return tl.marks[i]; return null; };
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
+    const mk = onMark && markAt(px(e), py(e));
+    if (mk) { e.preventDefault(); onMark(mk); return; }   // kliknięcie zakładki: edycja znacznika, bez ramki
     const x = px(e), kind = hit(x);
     canvas.setPointerCapture(e.pointerId);
     tl.drag = { kind, x0: x, from0: tl.from, to0: tl.to, t0: toT(x) };
@@ -94,6 +108,8 @@ function create(canvas, { onChange }) {
   canvas.addEventListener('pointermove', e => {
     const x = px(e);
     if (!tl.drag) {
+      const mk = markAt(x, py(e));
+      if (mk) { canvas.style.cursor = 'pointer'; canvas.title = `${new Date(mk.ts).toLocaleTimeString('pl-PL')}: ${mk.label} (kliknij, żeby edytować)`; return; }
       const kind = hit(x); canvas.style.cursor = kind === 'move' ? 'grab' : kind === 'new' ? 'crosshair' : 'ew-resize';
       const m = tl.markers.find(m => Math.abs(toX(m.ts) - x) <= ICON / 2 + 1); canvas.title = m ? m.label : '';
       return;

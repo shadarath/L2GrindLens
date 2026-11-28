@@ -46,8 +46,9 @@ function create(root) {
     panel.tl = L2GL.timeline.create(tlc, { onChange: final => {
       if (final) { clearTimeout(panel.tlTimer); panel.tlTimer = null; scheduleRender(panel, true); }
       else if (!panel.tlTimer) panel.tlTimer = setTimeout(() => { panel.tlTimer = null; render(panel); }, 80);
-    } });
+    }, onMark: m => L2GL.marks.edit(panel, m.ev) });
     root.querySelector('[data-id=tlReset]').addEventListener('click', () => panel.tl.reset());
+    root.querySelector('[data-id=tlMark]').addEventListener('click', () => L2GL.marks.add(panel));
   }
   return panel;
 }
@@ -190,7 +191,10 @@ function render(panel) {
     let marked = lootEvents.filter(l => l.value > 0 && (!isAdena(l) || (values.length > 2 && l.value >= thr)));
     if (marked.length > MARK_MAX) marked = marked.slice().sort((a, b) => b.value - a.value).slice(0, MARK_MAX);
     const markers = marked.map(l => ({ ts: l.ts, icon: l.itemId && gd && gd.items[l.itemId] ? gd.items[l.itemId][4] : null, label: `${new Date(l.ts).toLocaleTimeString('pl-PL')}: ${l.qty > 1 ? l.qty + ' × ' : ''}${l.item} (${fmt.n(l.value)} Adena)` }));
-    panel.tl.setData({ start, end: start + span0, xp: bucket(samples.exp), profit: bucket(samples.profit), markers });
+    // własne znaczniki (zdarzenia "mark"); przycisk dodawania tylko w trwającej sesji
+    const marks = evs.filter(e => e.type === 'mark').map(e => ({ ts: e.ts, label: (e.fields && e.fields.label) || e.text, color: (e.fields && e.fields.color) || '#e6e6e6', ev: e }));
+    q('tlMark').hidden = !running;
+    panel.tl.setData({ start, end: start + span0, xp: bucket(samples.exp), profit: bucket(samples.profit), markers, marks });
     range = panel.tl.advance();
     panel.tl.draw();
     const all = panel.tl.isAll();

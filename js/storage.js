@@ -27,6 +27,8 @@ const db = {
   add(ev) { return this.ok ? this.req(this.st('events', 'readwrite').add(ev)) : Promise.resolve(); },
   put(ev) { return this.ok && ev.id !== undefined ? this.req(this.st('events', 'readwrite').put(ev)) : Promise.resolve(); },
   eventsOf(session) { return this.ok ? this.req(this.st('events').index('session').getAll(session)) : Promise.resolve([]); },
+  deleteEvent(id) { return this.ok ? this.req(this.st('events', 'readwrite').delete(id)) : Promise.resolve(); },
+  countEvents() { return this.ok ? this.req(this.st('events').count()) : Promise.resolve(0); },
   allEvents() { return this.ok ? this.req(this.st('events').getAll()) : Promise.resolve([]); },
   sessions() { return this.ok ? this.req(this.st('sessions').getAll()) : Promise.resolve([]); },
   putSession(s) { return this.ok ? this.req(this.st('sessions', 'readwrite').put(s)) : Promise.resolve(); },

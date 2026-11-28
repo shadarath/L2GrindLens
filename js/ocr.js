@@ -342,7 +342,8 @@ function assemble(records) {
       if (fragment) item = { ...tail, text: tail.text + ' ' + c.text, conf: Math.min(tail.conf, r.conf), low: tail.low || r.low, src: null };
       else out.push(tail);
     } else if (c.words < 2 && fragment) { out.push({ ...item, reason: 'fragment' }); continue; }
-    if (!terminated(item.text)) state.openTail = item;
+    // linia bez kropki czeka na kontynuację; krótkie komunikaty zestawów z symbolem na początku ("+ 121 Adena") są pełne
+    if (!terminated(item.text) && !(/^[+>]/.test(item.text) && known(item.text))) state.openTail = item;
     else out.push(item);
   }
   return out;

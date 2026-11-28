@@ -147,7 +147,8 @@ h2 button.mini { font-size: 12px; padding: 2px 8px; margin-left: 6px; text-trans
 .dur { font-size: 22px; font-variant-numeric: tabular-nums; margin-left: 6px; }
 .timeline { margin: 10px 0 6px; }
 .tl-head { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; min-height: 22px; }
-.tl-head .hint { flex: 1; }
+.tl-head .hint { flex: none; }
+.tl-head [data-id=tlReset] { margin-left: auto; }
 .timeline canvas { display: block; width: 100%; height: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; touch-action: none; user-select: none; }
 .period.sel { border-color: var(--accent); }
 /* narzędzia debugowania: zwinięte to jeden napis w górnym wierszu, rozwinięte wysuwają panel pod spodem (bez rozpychania wiersza) */
@@ -181,3 +182,27 @@ table.loot .dot.me { background: var(--accent); }
 @media (max-width: 560px) { .stop-pairs { grid-template-columns: minmax(0, 1fr); } }
 .stop-name { display: flex; align-items: center; gap: 8px; }
 .stop-name input { flex: 1; }
+/* ustawienia: szablony komunikatów */
+.tpl-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 70vh; overflow: auto; }
+.tpl { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tpl-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tpl-head b { min-width: 3.5em; }
+.tpl-head .pill { white-space: nowrap; }
+.tpl-head .tpl-text { flex: 1; min-width: 0; width: auto; }
+.tpl-text { width: 100%; font-family: var(--mono); font-size: 12.5px; }
+.tpl-map { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-family: var(--mono); font-size: 12px; }
+.tpl-map select { font-family: var(--sans); }
+.hint.bad { color: var(--bad); }
+.mono { font-family: var(--mono); }
+.tpl select { width: auto; max-width: 16em; }
+#tab3 label:has(#tplTest) { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* oczekiwanie na magazyn przed wyborem źródła: pulsująca podpowiedź obok wyłączonego przycisku */
+.hint.wait { animation: wait-pulse 1.4s ease-in-out infinite; }
+@keyframes wait-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .hint.wait { animation: none; } }
+/* własne znaczniki linii czasu: okienko z nazwą i kolorem */
+.mark-modal { width: min(440px, 100%); }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 24px; height: 24px; padding: 0; border-radius: 4px; border: 2px solid transparent; cursor: pointer; }
+.swatch.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
+.k.mark { color: var(--accent); }

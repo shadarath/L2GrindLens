@@ -39,6 +39,22 @@ const MSG_TYPES = {
 const EXTRA_MSG = {
   9001: 'You have played for $s1 hour(s). Please take a break.',
 };
+// Szablony użytkownika (ustawienia, panel "Szablony komunikatów"): id -> { text?, type?, fields?, off? }. Dla szablonu
+// z bazy text zastępuje treść, type i fields zastępują typ zdarzenia i pola, off wyłącza szablon; własne szablony
+// mają identyfikatory od USER_ID. Typy z MSG_TYPES zostają w BASE_TYPES, żeby dało się wrócić do wersji z bazy.
+const USER_ID = 9100;
+const BASE_TYPES = Object.fromEntries(Object.entries(MSG_TYPES).map(([k, v]) => [k, [v[0], { ...v[1] }]]));
+let baseMsgs = {}, user = {}, activeSet = '';
+// Zestawy komunikatów (systemmsg_sets.js, np. "Buskola"): różnice względem bazy, wybierane w ustawieniach.
+const sets = () => window.L2_SYSTEMMSG_SETS || {};
+/** Treści szablonów wybranego zestawu, bez zmian użytkownika. */
+function setTexts() { return { ...EXTRA_MSG, ...baseMsgs, ...(sets()[activeSet] || {}) }; }
+/** Treści wszystkich szablonów po zmianach użytkownika (bez wyłączonych). */
+function mergedTexts() {
+  const all = setTexts();
+  for (const [id, u] of Object.entries(user)) { if (u.off) delete all[id]; else if (u.text) all[id] = u.text; }
+  return all;
+}
 
 // ---------- koszty pomyłek OCR ----------
 // Zamiana znaku na inny kosztuje 1; w obrębie par mylonych przez OCR 0.3; znaki interpunkcyjne między sobą 0.2.
@@ -160,8 +176,19 @@ const ACCEPT = 0.25;   // maksymalny koszt na literę stałą szablonu
 const acceptCost = literal => literal < 6 ? 0.5 : literal < 10 ? 1 : literal < 20 ? 0.2 * literal : ACCEPT * literal;
 
 function build(dbm) {
+  if (dbm) baseMsgs = dbm;
   templates.length = 0; candCache.clear();
-  for (const [idStr, raw] of Object.entries({ ...EXTRA_MSG, ...dbm })) {
+  // Ta sama treść pod kilkoma numerami (zestaw Buskola: "+ $s1" to i łup, i efekt buffa): zostaje jeden szablon,
+  // ten z typem zdarzenia, żeby łup nie wpadł do zwykłych komunikatów; nazwa spoza bazy przedmiotów i tak
+  // przechodzi wtedy w umiejętność (fromMatch).
+  const texts = mergedTexts(), byText = new Map();
+  for (const [idStr, raw] of Object.entries(texts)) {
+    const k = normText(raw), prev = byText.get(k);
+    if (prev === undefined || (!MSG_TYPES[prev] && MSG_TYPES[idStr])) byText.set(k, idStr);
+  }
+  const keep = new Set(byText.values());
+  for (const [idStr, raw] of Object.entries(texts)) {
+    if (!keep.has(idStr)) continue;
     if (/<br>|<font|\$s\d\$|^\$[sc]\d\.?$/.test(raw)) continue;
     const text = normText(raw);
     const parts = text.split(/(\$[sc]\d)/), seen = new Set(), units = [];
@@ -176,7 +203,9 @@ function build(dbm) {
         for (const c of part) units.push({ c });
       }
     }
-    if (!ok || literal < 3) continue;   // "Use $s1." ma tylko 3 litery stałe, a jest potrzebne (zużycie shotów)
+    // "Use $s1." ma tylko 3 litery stałe, a jest potrzebne (zużycie shotów); krótsze tylko z symbolem na początku
+    // (zestaw Buskola: "+ $s1" łup, "> $s1" użycie umiejętności, "$c1: + $s2." łup drużyny)
+    if (!ok || (literal < 3 && !/[+>]/.test(text.replace(/\$[sc]\d/g, '')))) continue;
     // słowa do zawężania kandydatów: dwa pierwsze słowa, gdy szablon zaczyna się od tekstu;
     // inaczej pierwsze stałe słowo o co najmniej 4 literach (np. "inflicted" w "$c1 has inflicted ...")
     const lead = units[0].ph ? [] : text.split(' ').slice(0, 2).filter(w => !w.startsWith('$'));
@@ -394,5 +423,50 @@ function classify(text) {
   return { type: 'other', fields: {}, reason: 'no_template' };
 }
 
-L2GL.messages = { MSG_TYPES, opts, ctx, build, buildDicts, match, matches, canon, classify, toNum, validName, count: () => templates.length };
+/** Ustawia szablony użytkownika i przebudowuje bazę; zwraca liczbę szablonów. */
+function setUser(u) {
+  user = u || {};
+  for (const k of Object.keys(MSG_TYPES)) delete MSG_TYPES[k];
+  for (const [k, v] of Object.entries(BASE_TYPES)) MSG_TYPES[k] = [v[0], { ...v[1] }];
+  for (const [id, x] of Object.entries(user)) if (x.type) MSG_TYPES[id] = [x.type, { ...(x.fields || {}) }];
+  return build();
+}
+/** Wybiera zestaw komunikatów ('' = domyślny) razem z jego zmianami użytkownika i przebudowuje bazę. */
+function useSet(name, userOverrides) {
+  activeSet = name && sets()[name] ? name : '';
+  return setUser(userOverrides);
+}
+/** Opis szablonu do edytora: treść w zestawie i bieżąca, typ i pola (bieżące), wpis użytkownika. */
+function templateInfo(id) {
+  const st = setTexts(), base = id in st ? st[id] : null, u = user[id] || null;
+  const def = MSG_TYPES[id] || null, bdef = BASE_TYPES[id] || null;
+  return { id: +id, base, text: u && u.text ? u.text : base, type: def ? def[0] : 'msg', fields: def ? { ...def[1] } : {},
+    baseType: bdef ? bdef[0] : 'msg', baseFields: bdef ? { ...bdef[1] } : {}, user: u, own: +id >= USER_ID && base === null };
+}
+/** Szablony pasujące do zapytania (fragment treści albo numer), najpierw zmienione przez użytkownika. */
+// typy zdarzeń, z których dashboard liczy statystyki (obrażenia, krytyki, XP, łupy, zużyte shoty, zabite potwory)
+const STAT_TYPES = new Set(['dmg_dealt', 'dmg_received', 'crit', 'exp', 'item', 'item_party', 'shot']);
+function searchTemplates(q, onlyUser, limit = 40, onlyStats = false) {
+  const ids = new Set([...Object.keys(setTexts()), ...Object.keys(user)]);
+  q = (q || '').trim().toLowerCase();
+  const out = [];
+  for (const id of ids) {
+    if (onlyUser && !user[id]) continue;
+    const t = templateInfo(id);
+    if (t.text === null && !t.user) continue;
+    if (onlyStats && !STAT_TYPES.has(t.type)) continue;
+    if (q && !(String(id) === q.replace(/^#/, '') || (t.text || '').toLowerCase().includes(q) || (t.base || '').toLowerCase().includes(q))) continue;
+    out.push(t);
+  }
+  out.sort((a, b) => (b.user ? 1 : 0) - (a.user ? 1 : 0) || a.id - b.id);
+  return { total: out.length, items: out.slice(0, limit) };
+}
+const nextUserId = () => Math.max(USER_ID - 1, ...Object.keys(user).map(Number)) + 1;
+/** Najlepsze dopasowanie linii z identyfikatorem i treścią szablonu (do podglądu w edytorze). */
+function explain(text) {
+  const r = classify(text), id = r.fields && r.fields.id;
+  return { ...r, template: id !== undefined ? mergedTexts()[id] || null : null };
+}
+
+L2GL.messages = { MSG_TYPES, opts, ctx, build, buildDicts, match, matches, canon, classify, toNum, validName, setUser, templateInfo, searchTemplates, nextUserId, explain, useSet, setNames: () => Object.keys(sets()), activeSet: () => activeSet, USER_ID, count: () => templates.length };
 })();

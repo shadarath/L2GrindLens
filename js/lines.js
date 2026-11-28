@@ -5,10 +5,17 @@ const terminated = t => /[.!?,]$/.test(t);
 
 /** Jedna linia po czyszczeniu: { text, words } (words = liczba słów o co najmniej 3 znakach) albo null, gdy nic nie zostało. */
 function cleanOne(line) {
-  let s = line.replace(/\s+/g, ' ').trim().replace(/^[^A-Za-z0-9]+/, '');   // ikony, myślniki, cudzysłowy
-  // krótki śmieć z ikony przed komunikatem ("77 You have...", "br) You...", "T You..."), ale nie prawdziwe słowo ("Use Soulshot")
-  const m = /^(\S{1,3})\s+(?=[A-Z])/.exec(s);
-  if (m && isJunkToken(m[1])) s = s.slice(m[0].length);
+  let s = line.replace(/\s+/g, ' ').trim();
+  // Zestawy komunikatów (Buskola) zaczynają łupy, XP i umiejętności od symbolu: "+ 240 XP + 8 SP", "+ 121 Adena",
+  // "> Spoil", ">> Critical hit!". Symbol zostaje, a liczba za nim to ilość, nie śmieć z ikony.
+  const sym = /^(>{1,2}|\+)\s*(?=[A-Za-z0-9$])/.exec(s);
+  if (sym) s = `${sym[1]} ${s.slice(sym[0].length)}`;
+  else {
+    s = s.replace(/^[^A-Za-z0-9]+/, '');   // ikony, myślniki, cudzysłowy
+    // krótki śmieć z ikony przed komunikatem ("77 You have...", "br) You...", "T You..."), ale nie prawdziwe słowo ("Use Soulshot")
+    const m = /^(\S{1,3})\s+(?=[A-Z])/.exec(s);
+    if (m && isJunkToken(m[1])) s = s.slice(m[0].length);
+  }
   // śmieci za końcem zdania (krawędź okna, ikony): "...and 8 SP. 55 t" -> "...and 8 SP."
   const end = s.search(/[.!?](?=\s)/);
   if (end > 0 && !/[A-Za-z]{3,}/.test(s.slice(end + 1))) s = s.slice(0, end + 1);

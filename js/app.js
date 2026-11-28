@@ -14,7 +14,7 @@ function mountDashboard(containerId) {
   panel.q('btnCsv').addEventListener('click', run(() => files.exportCsv(panel.view), 'Eksport nie powiódł się: '));
   panel.q('btnUnknown').addEventListener('click', run(() => files.exportUnknown(panel.view), 'Eksport nie powiódł się: '));
   panel.q('btnSqlite').addEventListener('click', run(() => files.saveSqlite(false), 'Zapis SQLite nie powiódł się: '));
-  panel.q('btnFolder').addEventListener('click', run(async () => { const m = await files.pickFolder(); showFolder(); return m; }, 'Nie udało się wybrać folderu: '));
+  panel.q('btnFolder').addEventListener('click', run(async () => { const m = await files.pickFolder(); showFolder(); updateButtons(); return m; }, 'Nie udało się wybrać folderu: '));
   return panel;
 }
 const current = mountDashboard('dashCurrent');
@@ -31,7 +31,7 @@ function showFolder() {
   const copy = files.folderName()
     ? `Kopia SQLite: ${files.folderName()}/l2grindlens.sqlite, odświeżana co minutę w trakcie sesji i przy zatrzymaniu (przeglądarka nie zdradza pełnej ścieżki folderu).`
     : 'Kopia SQLite: folder danych nie wybrany, "Zapisz bazę SQLite" pobiera plik do Pobranych.';
-  el.title = store + '\n' + copy;
+  el.title = store + '\n' + copy + (L2GL.db.openInfo ? '\n' + L2GL.db.openInfo : '');
 }
 
 // ---------- stan kroków ----------
@@ -76,7 +76,17 @@ function updateButtons() {
   $('btnNext1').disabled = !sourceReady();
   $('btnStart4').disabled = !canRun() || running;
   $('btnStop').disabled = !running;
-  $('btnDebug').disabled = !canRun() && !L2GL.debug.state.running;
+  // debug: najpierw folder danych z zgodą na zapis (przycisk obok), potem okno gry
+  const folderOk = files.folderGranted();
+  $('debugFolder').textContent = folderOk ? `folder: ${files.folderName()}` : files.folderName() ? `folder: ${files.folderName()} (wybierz ponownie)` : 'folder: nie wybrany';
+  $('debugFolder').className = folderOk ? 'pill on' : 'pill';
+  $('btnDebugFolder').classList.toggle('primary', !folderOk);
+  $('btnDebug').disabled = !(canRun() && folderOk) && !L2GL.debug.state.running;
+  const NEED = !folderOk ? 'Najpierw wybierz folder danych: tam trafią próbki debugu.'
+    : 'Debug wymaga wybranego okna gry i zaznaczonego obszaru czatu (krok Źródło obrazu).';
+  const NEEDS = ['Najpierw wybierz folder danych: tam trafią próbki debugu.', 'Debug wymaga wybranego okna gry i zaznaczonego obszaru czatu (krok Źródło obrazu).'];
+  if ($('btnDebug').disabled) { $('debugMsg').textContent = NEED; $('debugMsg').className = 'hint'; }
+  else if (NEEDS.includes($('debugMsg').textContent)) $('debugMsg').textContent = '';
   $('btnDebug').textContent = L2GL.debug.state.running ? 'Debug: zatrzymaj' : 'Debug: zbieraj próbki';
   $('liveState').textContent = running ? 'nasłuch trwa' : 'zatrzymany';
   $('liveState').className = 'pill' + (running ? ' on' : '');
@@ -90,6 +100,8 @@ cap.onChange(() => { $('preview').classList.toggle('empty', !cap.state.source); 
 // ---------- źródło ----------
 cap.bind($('preview'));
 $('btnShare').addEventListener('click', async () => {
+  // okno wyboru rysuje przeglądarka i potrafi się otwierać kilka sekund (miniatury wszystkich okien): od razu znać, że coś się dzieje
+  status('Otwieram okno wyboru… przeglądarka może potrzebować kilku sekund na miniatury okien.');
   try {
     const restored = await cap.shareWindow();
     if (restored) { status('Obszar czatu przywrócony.', 'ok'); showTab(nextAfterSource()); }
@@ -114,9 +126,15 @@ ocr.hooks.onSessionStop = async id => {
 const start = () => ocr.start().catch(e => status(e.message, 'bad'));
 $('btnStart4').addEventListener('click', start);
 $('btnStop').addEventListener('click', () => ocr.stop());
+// komunikaty debugu także przy przycisku: panel jest na dole podglądu OCR, a pasek statusu u góry strony bywa poza ekranem
+const debugMsg = (msg, cls) => { status(msg, cls); const el = $('debugMsg'); el.textContent = msg; el.className = cls === 'bad' ? 'hint bad' : 'hint'; };
+$('btnDebugFolder').addEventListener('click', async () => {
+  try { debugMsg(await files.repickFolder(), 'ok'); showFolder(); } catch (e) { console.error(e); debugMsg(`Folder danych: ${e.name}: ${e.message}`, 'bad'); }
+  updateButtons();
+});
 $('btnDebug').addEventListener('click', async () => {
-  try { status(L2GL.debug.state.running ? L2GL.debug.stop() : await L2GL.debug.start(), 'ok'); showFolder(); }
-  catch (e) { status('Debug: ' + e.message, 'bad'); }
+  try { debugMsg(L2GL.debug.state.running ? L2GL.debug.stop() : await L2GL.debug.start(), 'ok'); showFolder(); }
+  catch (e) { console.error(e); debugMsg(`Debug: ${e.name && e.name !== 'Error' ? e.name + ': ' : ''}${e.message}`, 'bad'); }
   updateButtons();
 });
 
@@ -205,17 +223,27 @@ function loadSettings() {
 // ---------- start ----------
 (async () => {
   loadSettings();
-  if (window.L2_SYSTEMMSG) msgs.build(window.L2_SYSTEMMSG);
+  if (window.L2_SYSTEMMSG) { msgs.build(window.L2_SYSTEMMSG); L2GL.templates.applySaved(); }
   else status('Brak pliku systemmsg.js obok strony: bez bazy komunikatów żadna linia nie zostanie rozpoznana.', 'bad');
   if (window.L2_GAMEDATA) msgs.buildDicts(window.L2_GAMEDATA);
   else status('Brak pliku gamedata.js obok strony: nazwy przedmiotów i potworów zostaną takie, jak odczytał OCR.', 'bad');
-  try { await L2GL.db.open(); $('storeState').textContent = 'magazyn: IndexedDB'; $('storeState').className = 'pill on'; }
-  catch (e) { $('storeState').textContent = 'magazyn: niedostępny, dane tylko w pamięci'; }
+  // Otwarcie magazynu potrafi trwać kilka sekund (duża baza zdarzeń); w tym czasie przeglądarka wolniej reaguje też
+  // na okno wyboru źródła, więc stan i czas otwarcia są widoczne w pigułce magazynu.
+  const t0 = performance.now();
+  try {
+    await L2GL.db.open();
+    const ms = performance.now() - t0, n = await L2GL.db.countEvents().catch(() => null);
+    $('storeState').textContent = 'magazyn: IndexedDB'; $('storeState').className = 'pill on';
+    L2GL.db.openInfo = `Otwarcie magazynu: ${(ms / 1000).toFixed(1)} s${n !== null ? `, zdarzeń w magazynie: ${n.toLocaleString('pl-PL')}` : ''}.`;
+    if (ms > 1500) console.info(`L2GL: magazyn IndexedDB otwierał się ${(ms / 1000).toFixed(1)} s (zdarzeń: ${n})`);
+  } catch (e) { $('storeState').textContent = 'magazyn: niedostępny, dane tylko w pamięci'; }
+  // wybór źródła dopiero po połączeniu z magazynem: wcześniej przeglądarka otwierała okno wyboru z kilkusekundowym opóźnieniem
+  $('btnShare').disabled = false; $('shareWait').hidden = true;
   await files.restoreFolder();
   showFolder();
   updateButtons();
   showTab(1);
-  L2GL.lineFrames.init(); L2GL.tips.init();
+  L2GL.lineFrames.init(); L2GL.marks.init(); L2GL.templates.init(); L2GL.importShots.init(showTab); L2GL.tips.init();
   window.addEventListener('resize', () => { dash.scheduleRender(current); dash.scheduleRender(history); });
   window.l2gl = { cleanLines: L2GL.lines.clean, classify: msgs.classify, matchTemplate: msgs.match, db: L2GL.db, current, history, state: ocr.state, showTab }; // do testów z konsoli
 })();

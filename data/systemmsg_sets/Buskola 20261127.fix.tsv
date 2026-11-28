@@ -1,0 +1,41 @@
+# Poprawki ręczne zestawu Buskola, sprawdzone na zrzutach samples/SystemMsgSets/Buskola 20261127 (id<TAB>tekst dokładnie jak w oknie System Msg).
+# Literówki zestawu zostają: 608 ma "s2(s)" bez $, 2305 ma "$3 minute(s)" - gra pokaże je dosłownie.
+28	+ $s1 Adena
+29	+ $s2 $s1
+30	+ $s1
+35	You hit for $s1.
+36	$c1 hit you for $s2.
+37	$c1 hit you for $s2.
+44	>> Critical hit!
+46	> $s1
+49	+ $s1 equipped.
+52	+ $s1 Adena
+53	+ $s2 $s1(s)
+54	+ $s1
+92	- $s1 (expired)
+95	+ $s1 XP + $s2 SP
+96	Level up!
+110	+ $s1
+277	Learned skill: $s1.
+299	$c1: + $s3 $s2.
+300	$c1: + $s2.
+608	+ $s3 s2(s) for $c1 via sweeper
+609	+ $s2 for $c1 via sweeper
+748	Target is too far. Casting has stopped.
+1017	>> Pet's critical hit!
+1028	>> Summoned monster's critical hit!
+1280	>> M. Critical!
+1379	$c1: + $s2 Adena.
+2261	You hit $c2 for $s3.
+2262	$c2 hit you for $s3.
+2264	Evaded $c2's attack.
+2265	$c1's attack missed.
+2266	>> Critical hit!
+2267	$c1 resisted $c2's drain.
+2269	$c1 resisted $c2's magic.
+2271	$c1 weakly resisted $c2's magic.
+2281	You hit $c2 for $s3 and $s4 damage was transferred.
+2303	$s1 is on cooldown: $s2 second(s).
+2304	$s1 is on cooldown: $s2 minute(s), $s3 second(s).
+2305	$s1 is on cooldown: $s2 hour(s), $3 minute(s), $s4 second(s).
+3259	+ $s1 XP + $s3 SP

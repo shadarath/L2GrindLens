@@ -1,24 +1,29 @@
 // Folder danych (File System Access API), zapis próbek, eksport JSONL/CSV i bazy SQLite (sql.js).
 (() => {
 const { $, status, fmt } = L2GL;
-let dirHandle = null, SQL = null;
+let dirHandle = null, SQL = null, granted = false;   // granted: jest zgoda na zapis do dirHandle (bez pytania)
 
 async function restoreFolder() {
   try { dirHandle = (await L2GL.db.kvGet('dirHandle')) || null; } catch (e) { dirHandle = null; }
+  granted = !!dirHandle && await dirHandle.queryPermission({ mode: 'readwrite' }).then(p => p === 'granted', () => false);
 }
 
 /** Zwraca true, gdy mamy zapisywalny folder. `interactive` pozwala poprosić o uprawnienie lub otworzyć wybór folderu. */
 async function ensureFolder(interactive) {
   if (dirHandle) {
-    if (await dirHandle.queryPermission({ mode: 'readwrite' }) === 'granted') return true;
-    if (interactive && await dirHandle.requestPermission({ mode: 'readwrite' }) === 'granted') return true;
-    return false;
+    if (await dirHandle.queryPermission({ mode: 'readwrite' }) === 'granted') return (granted = true);
+    if (!interactive) return false;
+    // Przy stronie otwartej z dysku (file://) Chrome nie pokazuje prośby o zgodę i requestPermission nigdy się nie
+    // kończy (przycisk debug i importu "nic nie robił"). Tam zgodę daje ponowny wybór folderu: okno wyboru otwiera
+    // się w zapamiętanym folderze, wystarczy go zatwierdzić.
+    if (location.protocol !== 'file:') return (granted = await dirHandle.requestPermission({ mode: 'readwrite' }) === 'granted');
   }
   if (!interactive || !window.showDirectoryPicker) return false;
+  // bez startIn: zapamiętany uchwyt bez zgody potrafił zawiesić także okno wyboru (strona z dysku); id i tak otwiera ostatni folder
   try { dirHandle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'l2grindlens-data' }); }
   catch (e) { if (e.name === 'AbortError') return false; throw e; }
   await L2GL.db.kvSet('dirHandle', dirHandle).catch(() => {});
-  return true;
+  return (granted = true);
 }
 
 /** Podfolder w folderze danych (tworzony w razie potrzeby), np. ['debug', 'sesja']. Wymaga wybranego folderu. */
@@ -125,7 +130,16 @@ async function exportUnknown(view) {
   return `Pobrano ${list.length} nierozpoznanych linii (${name}).`;
 }
 
+/** Nowy wybór folderu danych od razu po kliknięciu (bez pytania o zgodę dla zapamiętanego): świeży wybór daje zgodę. */
+async function repickFolder() {
+  if (!window.showDirectoryPicker) throw new Error('ta przeglądarka nie pozwala stronom zapisywać do folderu');
+  try { dirHandle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'l2grindlens-data' }); }
+  catch (e) { if (e.name === 'AbortError') return 'Nie wybrano folderu.'; throw e; }
+  await L2GL.db.kvSet('dirHandle', dirHandle).catch(() => {});
+  granted = true;
+  return `Folder danych: ${dirHandle.name}.`;
+}
 async function pickFolder() { if (await ensureFolder(true)) return `Folder danych: ${dirHandle.name}.`; return 'Nie wybrano folderu.'; }
 
-L2GL.files = { restoreFolder, pickFolder, ensureDir, writeTo, appendTo, saveSqlite, autosave, exportJsonl, exportCsv, exportUnknown, folderName: () => dirHandle && dirHandle.name };
+L2GL.files = { restoreFolder, pickFolder, repickFolder, ensureDir, writeTo, appendTo, saveSqlite, autosave, exportJsonl, exportCsv, exportUnknown, folderName: () => dirHandle && dirHandle.name, folderGranted: () => granted };
 })();

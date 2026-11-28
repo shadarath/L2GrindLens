@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261128p">
+<link rel="stylesheet" href="css/app.css?v=20261129n">
 </head>
 <body>
 <header>
   <h1>Grind Lens</h1>
   <span id="capState" class="pill">brak źródła</span>
-  <span id="storeState" class="pill">magazyn: …</span>
+  <span id="storeState" class="pill" title="Przeglądarka otwiera magazyn danych (IndexedDB).">magazyn: łączę…</span>
   <span id="status">Gotowy. Zacznij od wyboru okna gry.</span>
   <span class="cfg">
     <button id="nav1" data-tab="1">Źródło obrazu</button>
@@ -39,6 +39,16 @@
   </div>
 </div>
 
+<div id="markOverlay" class="overlay" hidden>
+  <div class="modal mark-modal" role="dialog" aria-labelledby="markTitle">
+    <div class="modal-head"><h2 id="markTitle">Nowy znacznik</h2></div>
+    <label class="stop-name" style="margin-top:12px">nazwa <input type="text" id="markName" list="markRecent" maxlength="60" placeholder="np. zmiana miejsca, buff, śmierć"></label>
+    <datalist id="markRecent"></datalist>
+    <div class="row" style="margin-top:10px"><span class="hint">kolor</span><div id="markColors" class="swatches"></div></div>
+    <div class="row modal-foot" style="margin-top:14px"><button id="markDelete" class="danger" hidden>Usuń</button><span style="flex:1"></span><button id="markCancel">Anuluj</button><button id="markSave" class="primary">Zapisz</button></div>
+  </div>
+</div>
+
 <nav class="steps" aria-label="Zakładki">
   <button id="nav3" data-tab="3">Ustawienia</button>
   <button id="nav4" data-tab="4">Aktualna sesja</button>
@@ -50,7 +60,8 @@
   <section>
     <h2>Źródło obrazu</h2>
     <div class="row">
-      <button id="btnShare" class="primary">Wybierz okno gry</button>
+      <button id="btnShare" class="primary" disabled>Wybierz okno gry</button>
+      <span id="shareWait" class="hint wait">Czekam na magazyn danych przeglądarki (IndexedDB)… wybór okna będzie możliwy po połączeniu, zwykle za kilka sekund.</span>
     </div>
     <p class="hint">Gra w oknie lub w trybie borderless. Po wybraniu okna zaznacz myszą sam tekst czatu systemowego, bez ikon i krawędzi okna. Obszar jest zapamiętywany, przy następnym uruchomieniu wystarczy wybrać okno.</p>
     <canvas id="preview" class="empty" width="640" height="360"></canvas>
@@ -88,11 +99,32 @@
     <section>
       <h2>Narzędzia debugowania</h2>
       <div class="row">
+        <button id="btnDebugFolder" title="Otwiera wybór folderu danych od razu; świeży wybór daje przeglądarce zgodę na zapis">Wybierz folder danych</button>
+        <span id="debugFolder" class="pill">folder: nie wybrany</span>
         <button id="btnDebug" disabled title="Co 10 s zapisuje do folderu danych zrzut czatu, maskę tekstu i wpis dziennika (odczyty, obserwowane linie, poprawki wstecz, zdarzenia), co minutę pełną klatkę okna i serię 8 kolejnych klatek czatu. Około 300 MB na godzinę. Przydaje się, gdy coś czyta się źle: z próbek można poprawić rozpoznawanie.">Debug: zbieraj próbki</button>
         <label class="hint" title="Zapisuje każdą klatkę wycinka czatu, jaką dostaje potok (4 na sekundę), bez kompresji, w paczkach rec-*.bin po 60 klatek. Około 100 MB na minutę. Do testów łączenia wielu klatek tej samej linii."><input type="checkbox" id="debugRec"> każda klatka (100 MB/min)</label>
         <span id="debugState" class="pill">debug wyłączony</span>
       </div>
+      <p id="debugMsg" class="hint" style="margin:6px 0 0"></p>
       <p class="hint" style="margin-bottom:0">Zbieranie próbek zapisuje do folderu danych co 10 s zrzut czatu, maskę i wpis dziennika, a co minutę pełną klatkę okna i serię 8 kolejnych klatek (ok. 300 MB na godzinę). „Każda klatka” dokłada surowe klatki czatu 4 razy na sekundę (ok. 100 MB na minutę). Próbki zbierają się w trakcie nasłuchu; przydają się, gdy coś czyta się źle.</p>
+    </section>
+    <section id="importPanel" hidden>
+      <h2>Import zestawu szablonów <span class="help" tabindex="0" data-tip="Tylko przy stronie otwartej z dysku. Zapisuje zrzuty listy komunikatów z okna System Msg w grze, po jednym na każdą nową stronę listy, do folderu danych import/nazwa-data. Bez odczytu OCR: zrzuty są materiałem do analizy, z której powstaje zestaw szablonów do przełączania w ustawieniach.">?</span></h2>
+      <p class="hint" style="margin-top:0">1. Otwórz w grze okno System Msg z wybranym zestawem. 2. „Zaznacz obszar listy” i zaznacz myszą samą listę z numerami komunikatów (obszar czatu zostanie zapamiętany). 3. Start importu i przewijaj listę stroną, mniej więcej jedna strona na sekundę: nowa strona zapisuje się sama, gdy obraz się zmieni i ustoi. 4. Po imporcie przywróć obszar czatu.</p>
+      <div class="row">
+        <label>nazwa zestawu <input type="text" id="impName" placeholder="np. Buskola" style="width:12em"></label>
+        <button id="impRegion">Zaznacz obszar listy</button>
+        <button id="impRestore">Przywróć obszar czatu</button>
+        <label class="hint" title="Bez folderu danych: każdy zrzut jako osobne pobranie (przeglądarka raz zapyta o zgodę na wiele pobrań)"><input type="checkbox" id="impDownload"> zapisuj do Pobranych</label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="impStart" class="primary">Start importu</button>
+        <button id="impShot" disabled>Zapisz klatkę teraz</button>
+        <span id="impState" class="pill">zatrzymany</span>
+        <span id="impInfo" class="hint"></span>
+      </div>
+      <p id="impMsg" class="hint" style="margin:6px 0 0"></p>
+      <canvas id="impLast" width="0" height="0" style="display:block;margin-top:8px;max-width:100%;border:1px solid var(--line)"></canvas>
     </section>
     <div class="row next"><span style="flex:1"></span><button id="btnNext2" class="primary">Przejdź do aktualnej sesji</button></div>
   </div>
@@ -115,6 +147,26 @@
   <section>
     <h2>Ceny shotów <span class="help" tabindex="0" data-tip="Po tych cenach zużyte shoty obniżają zysk. Domyślnie ceny sklepowe; wpisz własne, jeśli kupujesz taniej.">?</span></h2>
     <table id="shotPrices" class="shots"></table>
+  </section>
+  <section>
+    <h2>Szablony komunikatów <span class="help" tabindex="0" data-tip="Szablon to wzór komunikatu z czatu z miejscami na zmienne ($s1, $c1 ...). Linia z czatu jest dopasowywana do szablonów, a typ szablonu decyduje, do których statystyk trafia. Tu można poprawić treść szablonu (np. inny serwer pisze komunikat inaczej), zmienić typ zdarzenia i znaczenie zmiennych, wyłączyć szablon albo dodać własny. Zmiany działają od razu dla nowych linii; już zapisane zdarzenia się nie zmieniają.">?</span></h2>
+    <div class="row" style="margin-bottom:8px">
+      <label>zestaw komunikatów <select id="tplSet" style="width:auto"></select></label>
+      <span class="hint">Komunikaty czatu tak, jak wyświetla je wybrany w grze zestaw (System Msg). Zmiany szablonów poniżej są zapisywane osobno dla każdego zestawu.</span>
+    </div>
+    <div class="row">
+      <label style="flex:1">sprawdź linię <input type="text" id="tplTest" placeholder="wklej linię z czatu, np. Shad has obtained 3 Animal Bone(s) by using sweeper." style="width:100%"></label>
+    </div>
+    <p class="hint mono" id="tplTestOut" style="margin:4px 0 12px"></p>
+    <div class="row">
+      <label>szukaj <input type="text" id="tplSearch" placeholder="fragment treści albo numer" style="width:18em"></label>
+      <label class="hint" title="Szablony typów, z których liczą się statystyki: obrażenia zadane i otrzymane, krytyki, XP i SP, łupy własne i drużyny, zużyte shoty"><input type="checkbox" id="tplOnlyStats" checked> tylko używane w statystykach</label>
+      <label class="hint"><input type="checkbox" id="tplOnlyUser"> tylko zmienione i własne</label>
+      <span id="tplCount" class="hint"></span>
+      <span style="flex:1"></span>
+      <button id="tplAdd">Dodaj własny szablon</button>
+    </div>
+    <div id="tplList" class="tpl-list"></div>
   </section>
   <div class="row next"><span style="flex:1"></span><button id="btnNext3" class="primary">Przejdź do aktualnej sesji</button></div>
 </div>
@@ -171,7 +223,7 @@
     <section class="period"><h2>Ostatnie 10 minut <span class="help" tabindex="0" data-tip="Liczone od teraz w trakcie nasłuchu, od ostatniego zdarzenia w historii. Średnie na godzinę z 10 minut, więc wahają się bardziej niż dla całej sesji.">?</span></h2><div class="pairs" data-id="p2"></div></section>
   </div>
   <div class="timeline">
-    <div class="tl-head"><span class="help" tabindex="0" data-tip="Linia czasu całej sesji: XP (fioletowa) i zysk (zielona) na godzinę, trójkąty przy drogich łupach. Ramka wybiera zakres dla wykresów i panelu Zaznaczenie.">?</span><span class="hint" data-id="tlInfo"></span><button class="mini" data-id="tlReset" hidden>cały zakres</button></div>
+    <div class="tl-head"><span class="help" tabindex="0" data-tip="Linia czasu całej sesji: XP (fioletowa) i zysk (zielona) na godzinę, ikony drogich łupów, kolorowe zakładki to Twoje znaczniki (kliknięcie: edycja). Ramka wybiera zakres dla wykresów i panelu Zaznaczenie.">?</span><span class="hint" data-id="tlInfo"></span><button class="mini" data-id="tlMark" hidden title="Znacznik w tej chwili na linii czasu, z własną nazwą i kolorem (np. zmiana miejsca, buff, śmierć). Kliknięcie znacznika na pasku pozwala go zmienić lub usunąć.">+ znacznik</button><button class="mini" data-id="tlReset" hidden>cały zakres</button></div>
     <canvas data-id="tl" height="56"></canvas>
   </div>
   <div class="charts">
@@ -210,24 +262,28 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261128p"></script>
-<script src="gamedata.js?v=20261128p"></script>
+<script src="systemmsg.js?v=20261129n"></script>
+<script src="systemmsg_sets.js?v=20261129n"></script>
+<script src="gamedata.js?v=20261129n"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261128p"></script>
-<script src="js/messages.js?v=20261128p"></script>
-<script src="js/lines.js?v=20261128p"></script>
-<script src="js/image.js?v=20261128p"></script>
-<script src="js/storage.js?v=20261128p"></script>
-<script src="js/capture.js?v=20261128p"></script>
-<script src="js/ocr.js?v=20261128p"></script>
+<script src="js/core.js?v=20261129n"></script>
+<script src="js/messages.js?v=20261129n"></script>
+<script src="js/lines.js?v=20261129n"></script>
+<script src="js/image.js?v=20261129n"></script>
+<script src="js/storage.js?v=20261129n"></script>
+<script src="js/capture.js?v=20261129n"></script>
+<script src="js/ocr.js?v=20261129n"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261128p"></script>
-<script src="js/dashboard.js?v=20261128p"></script>
-<script src="js/sessions.js?v=20261128p"></script>
-<script src="js/files.js?v=20261128p"></script>
-<script src="js/lineframes.js?v=20261128p"></script>
-<script src="js/debug.js?v=20261128p"></script>
-<script src="js/app.js?v=20261128p"></script>
+<script src="js/timeline.js?v=20261129n"></script>
+<script src="js/dashboard.js?v=20261129n"></script>
+<script src="js/templates.js?v=20261129n"></script>
+<script src="js/importshots.js?v=20261129n"></script>
+<script src="js/marks.js?v=20261129n"></script>
+<script src="js/sessions.js?v=20261129n"></script>
+<script src="js/files.js?v=20261129n"></script>
+<script src="js/lineframes.js?v=20261129n"></script>
+<script src="js/debug.js?v=20261129n"></script>
+<script src="js/app.js?v=20261129n"></script>
 </body>
 </html>

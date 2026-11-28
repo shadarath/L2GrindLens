@@ -599,3 +599,21 @@ i tak czytają się dobrze. Na spokojnym tle (panel "Klatki jednej linii", 16 zr
 różniło się między klatkami średnio o 9 poziomów; minimum podniosło stosunek tekstu do tła z 3.0 do 4.6, średnia
 geometryczna i mediana 3.0-3.1, iloczyn znormalizowany to tylko krzywa gamma (te same progi, glify w 8 bitach
 znikają). Nie wdrożone; wąskim gardłem pozostaje śledzenie linii w okresach niedopasowania.
+
+## 8. Zestawy komunikatów (2026-11-28)
+
+Klient Reborn pozwala wybrać zestaw komunikatów System Msg przygotowany przez graczy. Pliki zestawów
+(`system/lang/e/SystemMsg-e_set_*.dat`, nagłówek `Lineage2Ver777`, oraz pełne `SystemMsg-e_*.dat`, `Lineage2Ver413`
+z kluczem innym niż publicznie znane) nie dają się odczytać bez wyciągania klucza z klienta, więc zestaw powstaje
+ze zrzutów okna System Msg: panel "Import zestawu szablonów" w podglądzie OCR (tylko przy stronie z dysku) zapisuje
+stronę po stronie, potem odczyt w przeglądarce (jasność = najjaśniejszy kanał, odwrócenie, powiększenie 3x, Tesseract
+PSM 7; maska czatu nie nadaje się do tego okna) i `data/build_msgset.py`.
+
+Buskola (`samples/SystemMsgSets/Buskola 20261127`, 409 zrzutów, 5725 linii, numery 0-5739): numer komunikatu z pozycji
+wiersza na stronie (odstęp 20 px) i najczęstszej różnicy z odczytanym numerem; 2881 takich samych jak w bazie, 395
+zmienionych, 2402 spoza bazy (nowsza numeracja klienta), 36 poprawek ręcznych sprawdzonych na zrzutach
+(`data/systemmsg_sets/Buskola 20261127.fix.tsv`; zestaw nazywa się "Buskola 20261127", bo mogą się pojawić kolejne wersje). Buskola skraca komunikaty walki i łupów: `+ $s2 $s1` (łup), `+ $s1 Adena`,
+`+ $s1 XP + $s2 SP`, `You hit $c2 for $s3.`, `$c2 hit you for $s3.`, `> $s1` (użycie umiejętności), `$c1: + $s3 $s2.`
+(łup drużyny), `+ $s3 s2(s) for $c1 via sweeper` (literówka zestawu: bez nazwy przedmiotu), `$s1 is on cooldown: $s2
+second(s).`. Ten sam tekst `+ $s1` znaczy łup i efekt buffa: zostaje szablon łupu, a nazwa spoza bazy przedmiotów
+przechodzi w umiejętność. Szablony z jednym symbolem (`+`, `>`) jako jedyną stałą są dopuszczone.

@@ -59,7 +59,8 @@ function setSource(src, kind, label) {
 
 async function shareWindow() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('Ta przeglądarka nie udostępnia przechwytywania ekranu. Użyj Chrome lub Edge.');
-  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 10 } }, audio: false });
+  // displaySurface: okno wyboru otwiera się od razu na zakładce okien (gra), ekrany i karty nadal są do wyboru
+  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 10 }, displaySurface: 'window' }, audio: false });
   if (state.stream) state.stream.getTracks().forEach(t => t.stop());
   state.stream = stream; video.srcObject = stream; await video.play();
   stream.getVideoTracks()[0].addEventListener('ended', () => {
