@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261117k">
+<link rel="stylesheet" href="css/app.css?v=20261128b">
 </head>
 <body>
 <header>
@@ -62,12 +62,13 @@
   <div id="body2" class="stack">
     <section>
       <h2>Podgląd OCR na żywo</h2>
-      <p class="hint" style="margin-top:0">Tak widzi czat silnik odczytu. Jeśli litery są czytelne, a tło czyste, odczyt będzie działał. Podgląd odświeża się sam. <label style="display:inline"><input type="checkbox" id="maskView"> pokaż maskę do porównywania linii (do diagnostyki, może wyglądać poszarpanie)</label></p>
-      <div class="preview-box"><canvas id="ocrView" width="400" height="60"></canvas></div>
-      <details style="margin-top:8px">
-        <summary>Surowy odczyt tekstu (w nawiasie pewność 0-100). Bez nasłuchu: całe widoczne okno czatu, w trakcie nasłuchu: ostatnie nowe linie.</summary>
-        <pre id="rawOcr" style="font:12px/1.4 var(--mono); white-space:pre-wrap; margin:6px 0 0"></pre>
-      </details>
+      <p class="hint" style="margin-top:0">Tak widzi czat silnik odczytu, krok po kroku od lewej. Jeśli w obrazie dla OCR litery są czytelne, a tło czyste, odczyt będzie działał. Podgląd odświeża się sam.</p>
+      <div class="ocr-panes">
+        <div class="ocr-pane"><h3>Wycinek ekranu <span class="help" tabindex="0" data-tip="Zaznaczony obszar czatu prosto z okna gry, bez żadnej obróbki.">?</span></h3><div class="pane-box"><canvas id="ocrRaw" width="200" height="60"></canvas></div></div>
+        <div class="ocr-pane"><h3>Maska <span class="help" tabindex="0" data-tip="Piksele uznane za tekst: jasne litery z ciemną obwódką, niezależnie od koloru. Służy do dzielenia na linie i porównywania ich między klatkami, więc może wyglądać na poszarpaną.">?</span></h3><div class="pane-box"><canvas id="ocrMask" width="200" height="60"></canvas></div></div>
+        <div class="ocr-pane"><h3>Obraz dla OCR <span class="help" tabindex="0" data-tip="Kolejne linie tak, jak trafiają do silnika odczytu: ciemny tekst na białym tle, każda na swoim miejscu w wycinku.">?</span></h3><div class="pane-box"><canvas id="ocrView" width="200" height="60"></canvas></div></div>
+        <div class="ocr-pane"><h3>Surowy odczyt <span class="help" tabindex="0" data-tip="Tekst z silnika odczytu, w nawiasie pewność 0-100. Bez nasłuchu: całe widoczne okno czatu, w trakcie nasłuchu: ostatnie nowe linie.">?</span></h3><pre id="rawOcr" class="pane-box"></pre></div>
+      </div>
     </section>
     <div class="row next"><span style="flex:1"></span><button id="btnNext2" class="primary">Przejdź do aktualnej sesji</button></div>
   </div>
@@ -190,22 +191,22 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261117k"></script>
-<script src="gamedata.js?v=20261117k"></script>
+<script src="systemmsg.js?v=20261128b"></script>
+<script src="gamedata.js?v=20261128b"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261117k"></script>
-<script src="js/messages.js?v=20261117k"></script>
-<script src="js/lines.js?v=20261117k"></script>
-<script src="js/image.js?v=20261117k"></script>
-<script src="js/storage.js?v=20261117k"></script>
-<script src="js/capture.js?v=20261117k"></script>
-<script src="js/ocr.js?v=20261117k"></script>
+<script src="js/core.js?v=20261128b"></script>
+<script src="js/messages.js?v=20261128b"></script>
+<script src="js/lines.js?v=20261128b"></script>
+<script src="js/image.js?v=20261128b"></script>
+<script src="js/storage.js?v=20261128b"></script>
+<script src="js/capture.js?v=20261128b"></script>
+<script src="js/ocr.js?v=20261128b"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261117k"></script>
-<script src="js/dashboard.js?v=20261117k"></script>
-<script src="js/files.js?v=20261117k"></script>
-<script src="js/debug.js?v=20261117k"></script>
-<script src="js/app.js?v=20261117k"></script>
+<script src="js/timeline.js?v=20261128b"></script>
+<script src="js/dashboard.js?v=20261128b"></script>
+<script src="js/files.js?v=20261128b"></script>
+<script src="js/debug.js?v=20261128b"></script>
+<script src="js/app.js?v=20261128b"></script>
 </body>
 </html>

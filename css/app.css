@@ -109,8 +109,16 @@ table.loot td.num, table.loot th.num { text-align: right; }
 .unknown img { height: 21px; max-width: 340px; image-rendering: pixelated; vertical-align: middle; }
 .unknown td.t { color: var(--muted); white-space: nowrap; }
 .unknown td.txt { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-.preview-box { display: inline-block; max-width: 100%; max-height: 400px; overflow: auto; border: 1px solid var(--line); vertical-align: top; }
-.preview-box canvas { display: block; }
+.ocr-panes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1180px) { .ocr-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ocr-panes { grid-template-columns: minmax(0, 1fr); } }
+.ocr-pane { min-width: 0; display: flex; flex-direction: column; }
+.ocr-pane h3 { font-size: 11px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.ocr-pane .pane-box { display: block; border: 1px solid var(--line); background: #000; }
+.ocr-pane .pane-box canvas { display: block; }
+/* tekst nie rozpycha wiersza: ma wysokość obrazów obok i przewija się w środku */
+.ocr-pane pre.pane-box { flex: 1 1 auto; contain: size; min-height: 160px; margin: 0; padding: 6px 8px; overflow: auto; background: transparent; font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .ocr-pane pre.pane-box { contain: none; max-height: 60vh; } }
 table.loot tr.owner th { padding-top: 10px; color: var(--fg); font-weight: 600; }
 table.loot a { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
 table.loot a:hover { color: var(--accent); }

@@ -228,8 +228,9 @@ function renderLine(line, scale, canvas) {
 function fitInto(tmp, view) {
   // szerokość liczona z sekcji, nie z ramki podglądu: ramka jest inline-block i sama dopasowuje się do obrazu,
   // dzięki czemu pasek przewijania leży tuż przy jego krawędzi; 44 = wcięcia sekcji i miejsce na pasek
-  const host = view.closest('section') || view.parentElement;
-  const w = tmp.width, h = tmp.height, avail = (host.clientWidth || 0) - 44;
+  // w panelu podglądu OCR: cała szerokość panelu (bez ramki)
+  const pane = view.closest('.ocr-pane'), host = pane || view.closest('section') || view.parentElement;
+  const w = tmp.width, h = tmp.height, avail = (host.clientWidth || 0) - (pane ? 2 : 44);
   if (avail < 50 || !w) return;
   const vw = Math.min(w, avail), vh = Math.round(h * vw / w);
   if (view.width !== vw || view.height !== vh) { view.width = vw; view.height = vh; }
@@ -265,5 +266,5 @@ function grabRegion(source, region, canvas) {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-L2GL.image = { textMask, segmentLines, lineDistance, alignFrames, presentIn, findIn, renderLine, showMask, showOcrInput, grabRegion };
+L2GL.image = { textMask, segmentLines, lineDistance, alignFrames, presentIn, findIn, renderLine, showMask, showOcrInput, showRaw: fitInto, grabRegion };
 })();

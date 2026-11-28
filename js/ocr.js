@@ -427,14 +427,17 @@ async function processFrame(frameTime) {
   } finally { state.busy = false; state.stats.frameMsTotal += performance.now() - t0; }
 }
 
-// ---------- podgląd na żywo: obraz dla silnika OCR albo ścisła maska (diagnostyka) ----------
+// ---------- podgląd na żywo: surowy wycinek, maska i obraz dla silnika OCR obok siebie ----------
 const PREVIEW_EVERY_MS = 1000;
-function startLive(view) {
+/** views: { raw, mask, ocr } - płótna podglądu (każde opcjonalne). */
+function startLive(views) {
   stopLive();
   state.liveTimer = setInterval(() => {
     if (!cap.source || !cap.region) return;
     const tm = L2GL.image.textMask(L2GL.image.grabRegion(cap.source, cap.region, grab));
-    if ($('maskView').checked) L2GL.image.showMask(tm, view); else L2GL.image.showOcrInput(tm, view);
+    if (views.raw) L2GL.image.showRaw(grab, views.raw);   // grabRegion zostawia wycinek 1:1 na płótnie grab
+    if (views.mask) L2GL.image.showMask(tm, views.mask);
+    if (views.ocr) L2GL.image.showOcrInput(tm, views.ocr);
   }, 250);
   // Bez nasłuchu "surowy wynik OCR" pokazuje odczyt całego widocznego okna czatu: za pierwszym razem wszystkie
   // linie, potem tylko nowe (odciski linii i nałożenie klatek jak w potoku, teksty niezmienionych linii zostają).

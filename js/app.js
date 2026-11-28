@@ -43,10 +43,11 @@ const hasName = () => !!(msgs.opts.playerName || '').trim();
 const nextAfterSource = () => hasName() ? 4 : 3;
 
 // ---------- zakładki i bramki ----------
+const liveViews = () => ({ raw: $('ocrRaw'), mask: $('ocrMask'), ocr: $('ocrView') });
 function showTab(n) {
   for (const i of TABS) { $('tab' + i).hidden = i !== n; $('nav' + i).classList.toggle('current', i === n); }
   updateGates();
-  if (n === 2 && sourceReady()) ocr.startLive($('ocrView')); else ocr.stopLive();
+  if (n === 2 && sourceReady()) ocr.startLive(liveViews()); else ocr.stopLive();
   if (n === 4) dash.scheduleRender(current, true);
   if (n === 5) refreshHistory();
   cap.drawPreview();
@@ -84,7 +85,7 @@ function updateButtons() {
     : 'brak sesji, kliknij Start';
   updateGates();
 }
-cap.onChange(() => { $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive($('ocrView')); });
+cap.onChange(() => { $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive(liveViews()); });
 
 // ---------- źródło ----------
 cap.bind($('preview'));
