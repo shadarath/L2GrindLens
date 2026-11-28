@@ -105,7 +105,12 @@ ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(
 ocr.hooks.onEventsUpdated = events => dash.updateEvents(current, events);
 ocr.hooks.onFrame = s => { $('rawOcr').textContent = s.last ? s.last.raw : ''; };
 ocr.hooks.onSessionStart = async id => { await dash.setView(current, id, true); updateButtons(); showTab(4); status('Nasłuch trwa.', 'ok'); };
-ocr.hooks.onSessionStop = () => { current.view.live = false; updateButtons(); dash.scheduleRender(current, true); status('Zatrzymano. Sesja jest w historii.'); };
+ocr.hooks.onSessionStop = async id => {
+  current.view.live = false; updateButtons(); dash.scheduleRender(current, true); status('Zatrzymano. Sesja jest w historii.');
+  // podsumowanie i nazwa zakończonej sesji
+  await L2GL.sessions.askName(id, current.view.events).catch(e => status('Podsumowanie sesji: ' + e.message, 'bad'));
+  if (!$('tab5').hidden) refreshHistory();
+};
 const start = () => ocr.start().catch(e => status(e.message, 'bad'));
 $('btnStart4').addEventListener('click', start);
 $('btnStop').addEventListener('click', () => ocr.stop());
@@ -118,11 +123,13 @@ $('btnDebug').addEventListener('click', async () => {
 // ---------- historia ----------
 async function refreshHistory() {
   const running = ocr.state.running ? ocr.state.session : null;
-  const sel = await dash.fillSessionList($('sessionSel'), running);
+  const sel = await L2GL.sessions.renderList(running);
   if (sel !== history.view.session) await dash.setView(history, sel || null, false);
   else dash.scheduleRender(history, true);
 }
-$('sessionSel').addEventListener('change', () => dash.setView(history, $('sessionSel').value || null, false));
+L2GL.sessions.list.onSelect = id => dash.setView(history, id || null, false);
+$('sessionSel').addEventListener('change', () => L2GL.sessions.select($('sessionSel').value));
+$('btnRename').addEventListener('click', () => L2GL.sessions.rename());
 
 function confirmBox(text, onYes) {
   const box = $('confirmBox'); box.hidden = false; box.innerHTML = '';
@@ -138,7 +145,7 @@ $('btnClearSession').addEventListener('click', () => {
   confirmBox('Usunąć wszystkie zdarzenia tej sesji z magazynu? Tego nie da się cofnąć.', async () => {
     await L2GL.db.clearSession(id);
     if (id === ocr.state.session) { ocr.state.session = null; ocr.state.sessionCount = 0; await dash.setView(current, null, false); updateButtons(); }
-    history.view.session = null; await refreshHistory(); status('Sesja usunięta.');
+    history.view.session = null; L2GL.sessions.list.selected = null; await refreshHistory(); status('Sesja usunięta.');
   });
 });
 $('btnClearAll').addEventListener('click', () => {

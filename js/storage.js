@@ -30,6 +30,15 @@ const db = {
   allEvents() { return this.ok ? this.req(this.st('events').getAll()) : Promise.resolve([]); },
   sessions() { return this.ok ? this.req(this.st('sessions').getAll()) : Promise.resolve([]); },
   putSession(s) { return this.ok ? this.req(this.st('sessions', 'readwrite').put(s)) : Promise.resolve(); },
+  /** Dopisuje pola do rekordu sesji (nazwa, podsumowanie, koniec, liczba zdarzeń), zachowując pozostałe. */
+  patchSession(patch) {
+    if (!this.ok) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const st = this.st('sessions', 'readwrite'), g = st.get(patch.id);
+      g.onsuccess = () => { const p = st.put({ ...(g.result || {}), ...patch }); p.onsuccess = () => res(); p.onerror = () => rej(p.error); };
+      g.onerror = () => rej(g.error);
+    });
+  },
 
   async clearSession(id) {
     if (!this.ok) return;

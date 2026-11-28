@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261128l">
+<link rel="stylesheet" href="css/app.css?v=20261128p">
 </head>
 <body>
 <header>
@@ -26,6 +26,16 @@
     <p id="tipsText"></p>
     <div id="tipsImages" class="tips-images"></div>
     <div class="row modal-foot"><button id="tipsPrev">Poprzednia porada</button><span style="flex:1"></span><button id="tipsNext" class="primary">Następna porada</button></div>
+  </div>
+</div>
+
+<div id="stopOverlay" class="overlay" hidden>
+  <div class="modal" role="dialog" aria-labelledby="stopTitle">
+    <div class="modal-head"><h2 id="stopTitle">Sesja zakończona</h2></div>
+    <div id="stopSummary" style="margin:12px 0"></div>
+    <label class="stop-name">Nazwa sesji <input type="text" id="stopName" maxlength="80"></label>
+    <p class="hint">Np. miejsce expienia albo cel sesji. Nazwę można też zmienić później w historii sesji.</p>
+    <div class="row modal-foot"><button id="stopSkip">Pomiń</button><span style="flex:1"></span><button id="stopSave" class="primary">Zapisz nazwę</button></div>
   </div>
 </div>
 
@@ -137,12 +147,15 @@
 <div id="tab5" class="stack" hidden>
   <section>
     <div class="row">
-      <label>sesja <select id="sessionSel" style="width:auto;min-width:16em"></select></label>
-      <span class="hint">Trwająca sesja pojawi się tu po zatrzymaniu.</span>
+      <label>sesja <select id="sessionSel" style="width:auto;min-width:16em;max-width:100%"></select></label>
+      <button id="btnRename" class="mini" title="Własna nazwa sesji, np. miejsce expienia">Zmień nazwę</button>
+      <span class="help" tabindex="0" data-tip="Na liście: nazwa (jeśli nadana), początek, czas, zdobyte XP, bilans (łupy po cenach sklepowych minus zużyte shoty po cenach z ustawień, jak „mój zysk” na wykresie) i zabite potwory. Trwająca sesja pojawi się tu po zatrzymaniu.">?</span>
       <span style="flex:1"></span>
       <button id="btnClearSession" class="danger">Usuń tę sesję</button>
       <button id="btnClearAll" class="danger">Usuń wszystkie dane</button>
     </div>
+    <p class="hint" id="sessionInfo" style="margin-bottom:0"></p>
+    <div class="row" id="sessionRename" hidden style="margin-top:8px"><label class="stop-name" style="flex:1">nazwa <input type="text" id="renameInput" maxlength="80"></label><button id="renameSave" class="primary">Zapisz</button><button id="renameCancel">Anuluj</button></div>
     <p class="hint" id="confirmBox" hidden></p>
   </section>
   <div id="dashHistory" class="stack"></div>
@@ -197,23 +210,24 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261128l"></script>
-<script src="gamedata.js?v=20261128l"></script>
+<script src="systemmsg.js?v=20261128p"></script>
+<script src="gamedata.js?v=20261128p"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261128l"></script>
-<script src="js/messages.js?v=20261128l"></script>
-<script src="js/lines.js?v=20261128l"></script>
-<script src="js/image.js?v=20261128l"></script>
-<script src="js/storage.js?v=20261128l"></script>
-<script src="js/capture.js?v=20261128l"></script>
-<script src="js/ocr.js?v=20261128l"></script>
+<script src="js/core.js?v=20261128p"></script>
+<script src="js/messages.js?v=20261128p"></script>
+<script src="js/lines.js?v=20261128p"></script>
+<script src="js/image.js?v=20261128p"></script>
+<script src="js/storage.js?v=20261128p"></script>
+<script src="js/capture.js?v=20261128p"></script>
+<script src="js/ocr.js?v=20261128p"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261128l"></script>
-<script src="js/dashboard.js?v=20261128l"></script>
-<script src="js/files.js?v=20261128l"></script>
-<script src="js/lineframes.js?v=20261128l"></script>
-<script src="js/debug.js?v=20261128l"></script>
-<script src="js/app.js?v=20261128l"></script>
+<script src="js/timeline.js?v=20261128p"></script>
+<script src="js/dashboard.js?v=20261128p"></script>
+<script src="js/sessions.js?v=20261128p"></script>
+<script src="js/files.js?v=20261128p"></script>
+<script src="js/lineframes.js?v=20261128p"></script>
+<script src="js/debug.js?v=20261128p"></script>
+<script src="js/app.js?v=20261128p"></script>
 </body>
 </html>

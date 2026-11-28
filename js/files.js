@@ -69,12 +69,12 @@ async function saveSqlite(quiet) {
   const sql = await ensureSql();
   const sessions = await L2GL.db.sessions(), events = await L2GL.db.allEvents();
   const d = new sql.Database();
-  d.run(`CREATE TABLE sessions (id TEXT PRIMARY KEY, start TEXT, end TEXT, events INTEGER);
+  d.run(`CREATE TABLE sessions (id TEXT PRIMARY KEY, start TEXT, end TEXT, events INTEGER, name TEXT);
          CREATE TABLE events (id INTEGER PRIMARY KEY, session TEXT, time TEXT, ts INTEGER, type TEXT, msg_id INTEGER,
            dmg INTEGER, exp INTEGER, sp INTEGER, qty INTEGER, item TEXT, src TEXT, target TEXT, skill TEXT, text TEXT, fields TEXT);
          CREATE INDEX ix_events_session ON events(session); CREATE INDEX ix_events_ts ON events(ts);`);
-  const ps = d.prepare('INSERT INTO sessions VALUES (?,?,?,?)');
-  for (const s of sessions) ps.run([s.id, new Date(s.start).toISOString(), new Date(s.end).toISOString(), s.count]);
+  const ps = d.prepare('INSERT INTO sessions VALUES (?,?,?,?,?)');
+  for (const s of sessions) ps.run([s.id, new Date(s.start).toISOString(), new Date(s.end).toISOString(), s.count, s.name || null]);
   ps.free();
   const pe = d.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   for (const e of events) {

@@ -174,3 +174,10 @@ table.loot .grade.g-B { background: #c98500; } table.loot .grade.g-A { backgroun
 table.loot .dots { display: inline; line-height: 1; }
 table.loot .dot { display: inline-block; width: 6px; height: 6px; margin: 0 2px; background: var(--line); transform: rotate(45deg); vertical-align: middle; cursor: default; }
 table.loot .dot.me { background: var(--accent); }
+/* historia: podsumowanie sesji */
+.xp { color: var(--xp); }
+.bal.pos { color: var(--ok); } .bal.neg { color: var(--bad); }
+.stop-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+@media (max-width: 560px) { .stop-pairs { grid-template-columns: minmax(0, 1fr); } }
+.stop-name { display: flex; align-items: center; gap: 8px; }
+.stop-name input { flex: 1; }

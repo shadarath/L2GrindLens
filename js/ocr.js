@@ -102,7 +102,7 @@ function emit(items, lines) {
     if (it.src) state.watch.push({ line: it.src.line, idx: lines ? lines.indexOf(it.src.line) : -1, readLine: it.src.line, reads: it.src.reads, ev, saved, rank: rankOf(ev), first: it.src.line, acc: null, accN: 0, min: null });
   }
   if (out.length) {
-    L2GL.db.putSession({ id: state.session, start: Date.parse(state.session), end: Date.now(), count: state.sessionCount }).catch(() => {});
+    L2GL.db.patchSession({ id: state.session, start: Date.parse(state.session), end: Date.now(), count: state.sessionCount }).catch(() => {});
     hooks.onEvents(out);
   }
   return out;
@@ -500,7 +500,7 @@ async function stop() {
   while (state.busy) await new Promise(r => setTimeout(r, 50));
   try { await flush(); } catch (e) { status('Błąd OCR przy zatrzymaniu: ' + e.message, 'bad'); }
   state.running = false;
-  L2GL.db.putSession({ id: state.session, start: Date.parse(state.session), end: Date.now(), count: state.sessionCount }).catch(() => {});
+  L2GL.db.patchSession({ id: state.session, start: Date.parse(state.session), end: Date.now(), count: state.sessionCount }).catch(() => {});
   L2GL.files.autosave();
   hooks.onSessionStop(state.session);
 }

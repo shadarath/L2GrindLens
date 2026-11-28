@@ -69,20 +69,6 @@ function addEvents(panel, events) {
   scheduleRender(panel);
 }
 
-/** Lista zapisanych sesji do pola wyboru (bez sesji `exclude`, czyli tej, która właśnie trwa). */
-async function fillSessionList(select, exclude) {
-  const list = (await L2GL.db.sessions()).filter(s => s.id !== exclude).sort((a, b) => b.start - a.start);
-  const prev = select.value;
-  select.innerHTML = '';
-  if (!list.length) select.append(new Option('brak zapisanych sesji', ''));
-  for (const s of list) {
-    const d = new Date(s.start);
-    select.append(new Option(`${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })} · ${fmt.dur(s.end - s.start)} · ${s.count} zdarzeń`, s.id));
-  }
-  if (prev && [...select.options].some(o => o.value === prev)) select.value = prev;
-  return select.value;
-}
-
 function scheduleRender(panel, now) {
   if (panel.root.closest('[hidden]')) return;
   if (now) { clearTimeout(panel.renderTimer); panel.renderTimer = null; render(panel); return; }
@@ -390,5 +376,5 @@ function updateEvents(panel, events) {
 }
 function redrawLog(panel) { panel.q('log').innerHTML = ''; for (const ev of panel.view.events.slice(-500)) renderEvent(panel, ev); }
 
-L2GL.dashboard = { create, setView, addEvents, updateEvents, fillSessionList, scheduleRender, render, redrawLog, priceOf, canonNames, wikiUrl };
+L2GL.dashboard = { create, setView, addEvents, updateEvents, scheduleRender, render, redrawLog, priceOf, canonNames, wikiUrl };
 })();
