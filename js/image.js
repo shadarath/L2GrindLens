@@ -28,6 +28,18 @@ const V_SOFT = 0.34;   // luźniejszy próg do obrazu dla OCR: kropki nad i oraz
 const V_DARK = 0.33;   // obwódka glifu: próg bezwzględny
 const V_DARK2 = 0.45;  // górna granica progu względnego obwódki (0.6 jasności piksela)
 const DARK_REL = 0.6;
+// Ciemniejszy tekst (opts.mask = 'contrast', domyślnie): kolory o jasności poniżej V_TEXT (ciemny niebieski
+// 40,60,200, ciemny zielony, szary 120, fiolet 150,60,200, ciemna czerwień) znikały z maski w całości albo zostawały
+// z nich kropki (zgłoszenie gracza 2026-11-28, wpisy "You use ..."). Piksel jaśniejszy niż V_SOFT też jest tekstem,
+// gdy leży między obwódkami (ciemne po przeciwnych stronach w odległości do 2 px: kreska glifu ma 1-2 px) i jest
+// od nich jaśniejszy o DELTA, ale tylko w pasie wierszy, w którym jasnych pikseli tekstu jest mniej niż GATE
+// wszystkich (linia w ciemnym kolorze). Bez tej bramki w liniach jasnego tekstu dochodziły wygładzone krawędzie
+// liter i szczeliny podkładki między obwódkami: na wycinkach z sesji debug 1198-1232 dobrych linii zamiast 1453.
+// Z bramką 1451/1991 (bez zmian w granicach szumu), a syntetyczne zdanie w 21 kolorach na ciemnym i szarym tle
+// czyta się w 19 przypadkach zamiast 10 (tools/eval.js, docs/plan-ocr.md). 'bright' = dawna maska (tylko V_TEXT).
+const opts = { mask: 'contrast' };
+const DELTA = 0.15 * 255;
+const GATE = 0.6;
 
 /** Klasa barwy piksela tekstu: tylko etykieta do analizy (fields.color), nie bramkuje rozpoznawania. */
 const COLOR_NAME = ['', 'beige', 'yellow', 'orange', 'red', 'green', 'cyan', 'blue', 'purple', 'white'];
@@ -63,6 +75,11 @@ function textMask(img) {
   const out = new Uint8Array(w * h), soft = new Uint8Array(w * h), cls = new Uint8Array(w * h);
   let lim = 0;   // próg obwódki dla bieżącego piksela
   const dk = (x, y) => (x >= 0 && x < w && y >= 0 && y < h && gray[y * w + x] < lim) ? 1 : 0;
+  const relax = opts.mask === 'contrast', relaxed = relax ? new Uint8Array(w * h) : null;
+  // ciemne po przeciwnych stronach piksela (kreska glifu ma 1-2 px): poziomo, pionowo, po obu przekątnych
+  const pair = (x, y, ax, ay) => (dk(x - ax, y - ay) && (dk(x + ax, y + ay) || dk(x + 2 * ax, y + 2 * ay))) || (dk(x + ax, y + ay) && dk(x - 2 * ax, y - 2 * ay));
+  const sandwich = (x, y) => pair(x, y, 1, 0) || pair(x, y, 0, 1) || pair(x, y, 1, 1) || pair(x, y, 1, -1);
+  const darkMean = (x, y) => { let s = 0, k = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; if (dk(x + dx, y + dy)) { s += gray[(y + dy) * w + x + dx]; k++; } } return k ? s / k : 255; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
     if (!loose[i]) continue;
@@ -71,7 +88,21 @@ function textMask(img) {
     const n = l + r + u + dn + dk(x - 1, y - 1) + dk(x + 1, y - 1) + dk(x - 1, y + 1) + dk(x + 1, y + 1);
     const both = (l || r) && (u || dn);
     if (n >= 5 || both) soft[i] = 1;
-    if (bright[i] && (n >= 3 || both)) { out[i] = 1; cls[i] = colorClass(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); }
+    if (!(n >= 3 || both)) continue;
+    if (bright[i]) { out[i] = 1; cls[i] = colorClass(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); }
+    else if (relax && sandwich(x, y) && gray[i] - darkMean(x, y) >= DELTA) relaxed[i] = 1;
+  }
+  if (relax) {
+    // pasy wierszy z dowolnym tekstem; w pasie z przewagą ciemniejszych pikseli dokładamy je do maski
+    const rowS = new Int32Array(h), rowR = new Int32Array(h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { rowS[y] += out[y * w + x]; rowR[y] += relaxed[y * w + x]; }
+    let y = 0;
+    while (y < h) {
+      if (rowS[y] + rowR[y] < 4) { y++; continue; }
+      const y0 = y; let s = 0, r = 0;
+      while (y < h && rowS[y] + rowR[y] >= 4) { s += rowS[y]; r += rowR[y]; y++; }
+      if (s < GATE * (s + r)) for (let k = y0 * w; k < y * w; k++) if (relaxed[k]) { out[k] = 1; cls[k] = colorClass(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]); }
+    }
   }
   return { mask: out, soft, gray, cls, w, h };
 }
@@ -266,5 +297,5 @@ function grabRegion(source, region, canvas) {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-L2GL.image = { textMask, segmentLines, lineDistance, alignFrames, presentIn, findIn, renderLine, showMask, showOcrInput, showRaw: fitInto, grabRegion };
+L2GL.image = { opts, textMask, segmentLines, lineDistance, alignFrames, presentIn, findIn, renderLine, showMask, showOcrInput, showRaw: fitInto, grabRegion };
 })();

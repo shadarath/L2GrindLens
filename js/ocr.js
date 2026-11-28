@@ -434,10 +434,11 @@ function startLive(views) {
   stopLive();
   state.liveTimer = setInterval(() => {
     if (!cap.source || !cap.region) return;
-    const tm = L2GL.image.textMask(L2GL.image.grabRegion(cap.source, cap.region, grab));
+    const img = L2GL.image.grabRegion(cap.source, cap.region, grab), tm = L2GL.image.textMask(img);
     if (views.raw) L2GL.image.showRaw(grab, views.raw);   // grabRegion zostawia wycinek 1:1 na płótnie grab
     if (views.mask) L2GL.image.showMask(tm, views.mask);
     if (views.ocr) L2GL.image.showOcrInput(tm, views.ocr);
+    if (L2GL.lineFrames) L2GL.lineFrames.feed(img, tm, views);   // panel "Klatki jednej linii" (gdy rozwinięty)
   }, 250);
   // Bez nasłuchu "surowy wynik OCR" pokazuje odczyt całego widocznego okna czatu: za pierwszym razem wszystkie
   // linie, potem tylko nowe (odciski linii i nałożenie klatek jak w potoku, teksty niezmienionych linii zostają).
@@ -463,7 +464,7 @@ function startLive(views) {
     finally { state.previewBusy = false; }
   }, PREVIEW_EVERY_MS);
 }
-function stopLive() { clearInterval(state.liveTimer); clearInterval(state.previewTimer); state.liveTimer = state.previewTimer = null; state.preview = null; }
+function stopLive() { if (L2GL.lineFrames) L2GL.lineFrames.pause(); clearInterval(state.liveTimer); clearInterval(state.previewTimer); state.liveTimer = state.previewTimer = null; state.preview = null; }
 
 // ---------- pętla nasłuchu ----------
 async function start() {
@@ -504,5 +505,5 @@ async function stop() {
   hooks.onSessionStop(state.session);
 }
 
-L2GL.ocr = { state, hooks, limits, ensureWorker, processFrame, start, stop, flush, startLive, stopLive, readLine, THRESHOLD, SCALE, FPS, REASON_LABEL };
+L2GL.ocr = { trackHelpers: { locate, missed, accumulate, minLine, ACC_DIST, ACC_PAD }, state, hooks, limits, ensureWorker, processFrame, start, stop, flush, startLive, stopLive, readLine, THRESHOLD, SCALE, FPS, REASON_LABEL };
 })();

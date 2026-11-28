@@ -548,3 +548,54 @@ Od Ciebie:
 - (dostarczone: zrzut z pięcioma kolorami i paleta klienta; do pełnego testu przyda się jeszcze sesja debug
   z kolorowymi wpisami, żeby sprawdzić odciski i dopasowanie klatek, nie tylko maskę);
 - (potwierdzone 2026-11-15: obwódka tekstu jest stała, obserwacja linii do zniknięcia z okna).
+
+## 7. Ciemne kolory tekstu i łączenie klatek (2026-11-28)
+
+Zgłoszenie gracza: w masce całe wpisy "You use ..." i fragmenty innych linii (nazwy potworów, wartości XP)
+zostawały jako kropki. Cały wpis ma jeden kolor, więc całe wykropkowane linie to ciemny kolor wpisu, a fragmenty
+linii najpewniej jasne tło pod półprzezroczystym czatem (rozjaśnia obwódkę). Pomiary narzędziem `tools/eval.js`
+(w konsoli strony z serwera lokalnego: `await import('./tools/eval.js')`, potem `L2EVAL.colors()`,
+`L2EVAL.crops()`, `L2EVAL.replay()`):
+
+- **Kolory** (`colors`): zdanie z czarną obwódką w 21 kolorach na 4 tłach, dobre = odczyt zgodny w 95%. Stara maska
+  (tylko jasność powyżej 0.5): ciemne tło 10/21, szare 10/21, niebieska podkładka 10/21, jasne 0/21; znikały m.in.
+  szary 120, ciemny zielony 0,140,0, ciemny niebieski 40,60,200, fiolet 150,60,200, ciemna czerwień 160,30,30.
+- **Wycinki z sesji debug** (`crops`): 78 wycinków z 8 sesji (trawa, niebo, piasek, przezroczysty czat), 1991
+  linii, dobre = pewność 85+ i szablon bez zastrzeżeń. Stara maska 1453/1991.
+- **Odtworzenie** (`replay`): 491 klatek `samples/debug/2026-11-15_22-07-20` przez prawdziwy potok. Stara
+  maska: 292 zdarzenia, 124 nierozpoznane, pewność 69.1, 20 poprawek wstecz, 42 odczyty z obrazu minimum.
+
+Warianty maski (ciemniejszy piksel też jest tekstem, gdy leży między obwódkami i jest od nich wyraźnie jaśniejszy):
+
+| wariant | kolory ciemne / szare / niebieska / jasne | wycinki |
+|---|---|---|
+| stara maska | 10 / 10 / 10 / 0 | 1453 |
+| c1: warunek dla każdego piksela | 19 / 19 / 0 / 0 | 1198 |
+| c2: c1 + "między obwódkami" także dla jasnych | (gorzej na niebieskiej) | nie mierzone |
+| c3: c1 + odrzucenie barwy lokalnego tła | 19 / 19 / 0 / 0 | 1232 |
+| **c4: c1 tylko w liniach z przewagą ciemnych pikseli** | **19 / 19 / 10 / 0** | **1451** |
+
+Bez bramki na linię ciemniejsze piksele dochodziły też w liniach jasnego tekstu (wygładzone krawędzie liter,
+szczeliny podkładki między obwódkami) i obraz dla OCR się psuł. c4 jest neutralne na prawdziwych wycinkach (różnice
+po 1 linii na sesję) i w odtworzeniu (293 zdarzenia, 125 nierozpoznanych, pewność 69.0), koszt maski 4.9 ms zamiast
+3.5 ms na klatkę 327x422. **Wdrożone jako domyślne** (`L2GL.image.opts.mask = 'contrast'`, dawna: `'bright'`).
+Nie pomaga na tekst ciemniejszy od tła pod nim (jasne tło: 0/21 w obu wersjach) ani na linię, której tylko część
+jest wykropkowana (jasnych pikseli jest wtedy więcej niż 60% i bramka zostawia starą maskę). W zebranych sesjach
+nie ma ciemnych kolorów, więc potwierdzenie na prawdziwym kliencie wymaga zrzutu od gracza (panel "Klatki jednej
+linii" w podglądzie OCR).
+
+Łączenie klatek (obraz minimum), odtworzenie z maską starą:
+
+| wariant | zdarzenia | nierozpoznane | pewność | odczyty z minimum |
+|---|---|---|---|---|
+| klatka do minimum przy zmianie maski (obecnie) | 292 | 124 | 69.1 | 42 |
+| przy zmianie tła pod linią (średnio o 6+ poziomów) | 292 | 124 | 69.1 | 43 |
+| j.w. + odrzucenie klatek z inną maską (wybór klatek) | 292 | 127 | 68.5 | 25 |
+| maska + wybór klatek | 292 | 127 | 68.5 | 26 |
+
+Żaden wariant nie pomaga: nierozpoznane linie z tego nagrania to linie, których potok nie śledzi w okresach
+niedopasowania klatek (55 linii straconych bez odczytu), więc nie mają obrazu minimum, a linie śledzone
+i tak czytają się dobrze. Na spokojnym tle (panel "Klatki jednej linii", 16 zrzutów jednej linii) tło pod linią
+różniło się między klatkami średnio o 9 poziomów; minimum podniosło stosunek tekstu do tła z 3.0 do 4.6, średnia
+geometryczna i mediana 3.0-3.1, iloczyn znormalizowany to tylko krzywa gamma (te same progi, glify w 8 bitach
+znikają). Nie wdrożone; wąskim gardłem pozostaje śledzenie linii w okresach niedopasowania.
