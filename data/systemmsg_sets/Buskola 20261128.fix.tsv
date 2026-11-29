@@ -1,5 +1,5 @@
 # Poprawki ręczne zestawu Buskola, sprawdzone na zrzutach samples/SystemMsgSets/Buskola 20261127 (id<TAB>tekst dokładnie jak w oknie System Msg).
-# Literówki zestawu zostają: 608 ma "s2(s)" bez $, 2305 ma "$3 minute(s)" - gra pokaże je dosłownie.
+# Literówka zestawu zostaje: 2305 ma "$3 minute(s)" - gra pokaże ją dosłownie. 608 poprawiony w zestawie (2026-11-29: $s2(s)).
 28	+ $s1 Adena
 29	+ $s2 $s1
 30	+ $s1
@@ -19,7 +19,7 @@
 277	Learned skill: $s1.
 299	$c1: + $s3 $s2.
 300	$c1: + $s2.
-608	+ $s3 s2(s) for $c1 via sweeper
+608	+ $s3 $s2(s) for $c1 via sweeper
 609	+ $s2 for $c1 via sweeper
 748	Target is too far. Casting has stopped.
 1017	>> Pet's critical hit!

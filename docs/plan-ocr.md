@@ -612,8 +612,8 @@ PSM 7; maska czatu nie nadaje się do tego okna) i `data/build_msgset.py`.
 Buskola (`samples/SystemMsgSets/Buskola 20261127`, 409 zrzutów, 5725 linii, numery 0-5739): numer komunikatu z pozycji
 wiersza na stronie (odstęp 20 px) i najczęstszej różnicy z odczytanym numerem; 2881 takich samych jak w bazie, 395
 zmienionych, 2402 spoza bazy (nowsza numeracja klienta), 36 poprawek ręcznych sprawdzonych na zrzutach
-(`data/systemmsg_sets/Buskola 20261127.fix.tsv`; zestaw nazywa się "Buskola 20261127", bo mogą się pojawić kolejne wersje). Buskola skraca komunikaty walki i łupów: `+ $s2 $s1` (łup), `+ $s1 Adena`,
+(`data/systemmsg_sets/Buskola 20261128.fix.tsv`; zestaw nazywa się "Buskola 20261128" (wersja z poprawionym #608; wcześniej "Buskola 20261127"), bo mogą się pojawić kolejne wersje). Buskola skraca komunikaty walki i łupów: `+ $s2 $s1` (łup), `+ $s1 Adena`,
 `+ $s1 XP + $s2 SP`, `You hit $c2 for $s3.`, `$c2 hit you for $s3.`, `> $s1` (użycie umiejętności), `$c1: + $s3 $s2.`
-(łup drużyny), `+ $s3 s2(s) for $c1 via sweeper` (literówka zestawu: bez nazwy przedmiotu), `$s1 is on cooldown: $s2
+(łup drużyny), `+ $s3 $s2(s) for $c1 via sweeper` (spoil; w pierwszej wersji zestawu bez `$` przy `s2`, poprawione w zestawie 2026-11-29), `$s1 is on cooldown: $s2
 second(s).`. Ten sam tekst `+ $s1` znaczy łup i efekt buffa: zostaje szablon łupu, a nazwa spoza bazy przedmiotów
 przechodzi w umiejętność. Szablony z jednym symbolem (`+`, `>`) jako jedyną stałą są dopuszczone.

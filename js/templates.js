@@ -147,12 +147,13 @@ function init() {
   search();
 }
 
+// zestawy przemianowane (wersja w nazwie, bo bywają kolejne wersje): stara nazwa -> nowa; zmiany użytkownika przechodzą
+// razem z nią, także przez kilka zmian nazwy po kolei (Buskola -> 20261127 -> 20261128)
+const RENAMED = { Buskola: 'Buskola 20261127', 'Buskola 20261127': 'Buskola 20261128' };
 /** Zestaw z ustawień przy starcie strony (po zbudowaniu bazy). */
-// zestawy przemianowane (wersja w nazwie, bo bywają kolejne wersje): stara nazwa -> nowa; zmiany użytkownika przechodzą razem z nią
-const RENAMED = { Buskola: 'Buskola 20261127' };
 function applySaved() {
   let set = settings.get('msgSet', '');
-  if (RENAMED[set]) {
+  for (let guard = 0; RENAMED[set] && guard < 10; guard++) {
     const old = settings.get(userKey(set), null);
     set = RENAMED[set]; settings.set('msgSet', set);
     if (old && !settings.get(userKey(set), null)) settings.set(userKey(set), old);

@@ -1,6 +1,6 @@
 // Zestawy komunikatów systemowych (różnice względem systemmsg.js). Wygenerowane przez data/build_msgset.py.
 window.L2_SYSTEMMSG_SETS = {
-"Buskola 20261127": {
+"Buskola 20261128": {
 "28": "+ $s1 Adena",
 "29": "+ $s2 $s1",
 "30": "+ $s1",
@@ -80,7 +80,7 @@ window.L2_SYSTEMMSG_SETS = {
 "580": "You may not summon multiple pets at the same time.",
 "593": "Your pet is tired of starving and has left you.",
 "602": "The Petition Service is currently unavailable. Please send a support ticket by visiting https://support.lineage2.com.",
-"608": "+ $s3 s2(s) for $c1 via sweeper",
+"608": "+ $s3 $s2(s) for $c1 via sweeper",
 "609": "+ $s2 for $c1 via sweeper",
 "673": "You can participate in the clan hall auction if your clan level is 5 or above and you are the clan leader or have the auction right.",
 "696": "Your account has been restricted for violating our rules.",

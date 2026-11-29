@@ -606,7 +606,7 @@
 605	You can only enter up 128 names in your friends list.	taki sam	95	0044	You can only enter up 128 names in your friends list.
 606	The Friend's List of the person you are trying to add is full, so registration is not possible.	taki sam	95	0044	The Friend's List of the person you are trying to add is full, so registration is not possible.
 607	You do not have any further skills to learn. Come back when you have reached Level $s1.	taki sam	91	0044	You do not have any further skills to learn. Come back when you have reached Level $s1.
-608	+ $s3 s2(s) for $c1 via sweeper	ręcznie	81	0044	$c1 has obtained $s3 $s2(s) by using sweeper.
+608	+ $s3 $s2(s) for $c1 via sweeper	ręcznie	81	0044	$c1 has obtained $s3 $s2(s) by using sweeper.
 609	+ $s2 for $c1 via sweeper	ręcznie	87	0044	$c1 has obtained $s2 by using sweeper.
 610	Your skill has been canceled due to lack of HP.	taki sam	94	0044	Your skill has been canceled due to lack of HP.
 611	You have succeeded in Confusing the enemy.	taki sam	92	0044	You have succeeded in Confusing the enemy.
