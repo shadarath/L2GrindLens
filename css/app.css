@@ -42,7 +42,7 @@ header .cfg button { font-size: 13px; padding: 5px 10px; }
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
 button { font: inherit; padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
 button:hover { border-color: var(--accent); }
@@ -56,10 +56,10 @@ input[type=number], select { width: 5.5em; }
 #preview { width: 100%; max-width: 100%; display: block; background: #000; border-radius: 4px; cursor: crosshair; touch-action: none; }
 #ocrView { max-width: 100%; display: block; background: #fff; border: 1px solid var(--line); }
 .hint { color: var(--muted); font-size: 12.5px; }
-.log { font-family: var(--mono); font-size: 12.5px; height: 40vh; overflow: auto; border-top: 1px solid var(--line); }
-.cols > section.log-panel { display: flex; flex-direction: column; }
-.cols > section.log-panel .log { flex: 1 1 auto; min-height: 0; }
-@media (max-width: 900px) { .log { height: auto; max-height: 40vh; } }
+.log { font-family: var(--mono); font-size: 12.5px; max-height: 40vh; overflow: auto; border-top: 1px solid var(--line); }
+/* zwinięty dziennik: tylko najnowsze wpisy (LOG_SHORT w dashboard.js), reszta po rozwinięciu */
+.log.collapsed > .ev:nth-child(n+16) { display: none; }
+.log-more { margin-top: 8px; }
 .ev { display: grid; grid-template-columns: 82px 120px minmax(0, 1fr); gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .ev .t { color: var(--muted); }
 .ev .k { font-weight: 600; }
@@ -125,7 +125,7 @@ table.loot td.num, table.loot th.num { text-align: right; }
 table.loot tr.owner th { padding-top: 10px; color: var(--fg); font-weight: 600; }
 table.loot a { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
 table.loot a:hover { color: var(--accent); }
-.k.item_party { color: var(--ok); font-weight: 400; }
+.k.item_party { color: var(--ok); font-weight: 400; } .k.party { color: var(--s2); }
 h2 button.mini { font-size: 12px; padding: 2px 8px; margin-left: 6px; text-transform: none; letter-spacing: 0; vertical-align: middle; }
 .ev .rev { color: var(--warn); font-weight: 600; }
 .periods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }

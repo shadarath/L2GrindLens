@@ -10,12 +10,15 @@ const HOUR = 3600000;
 const MARK_MULT = 3;      // znacznik Adeny: kwota co najmniej tyle razy mediana kwot Adeny w sesji
 const MARK_MAX = 60;      // najwyżej tyle znaczników na pasku (przy nadmiarze zostają najcenniejsze)
 const DEFAULT_WINDOW = 120000;
+const LOG_SHORT = 15;     // zwinięty dziennik: tyle najnowszych wpisów (ukrywanie reszty w css/app.css, .log.collapsed)
+const LOG_MAX = 500;      // najwyżej tyle wpisów w dzienniku
 
 /** Tworzy instancję dashboardu w kontenerze `root`, który zawiera sklonowany szablon #dashTpl. */
 function create(root) {
   const panel = { root, charts: {}, view: { session: null, events: [], live: false }, renderTimer: null, windows: settings.get('chartWindows', {}) };
   panel.q = id => root.querySelector(`[data-id="${id}"]`);
   panel.q('logFilter').addEventListener('change', () => redrawLog(panel));
+  panel.q('logMore').addEventListener('click', () => { panel.q('log').classList.toggle('collapsed'); logMore(panel); });
   // przyciski w prawym górnym rogu każdego wykresu: rozszerzanie (tylko jeden naraz) i okno wygładzania
   const charts = root.querySelector('.charts');
   for (const sec of charts.querySelectorAll(':scope > section')) {
@@ -119,12 +122,18 @@ function render(panel) {
   // zysk: mój (łupy minus shoty) i całej drużyny (mój plus łupy pozostałych; ich kosztów shotów nie widać w czacie)
   const addProfit = (ts, v, mine) => { if (!v) return; if (mine) samples.profit.push({ ts, v }); samples.profitTeam.push({ ts, v }); };
   let lastTarget = null, lastTargetTs = 0;
+  // na zabitego potwora: XP z komunikatu zaliczonego jako zabójstwo; bilans = moje łupy od tego zabójstwa do następnego
+  // (drop i spoil przychodzą po śmierci) minus shoty zużyte od poprzedniego zabójstwa (walka z tym potworem)
+  const killXp = new Map(), killBal = new Map();
+  let lastKilled = null, pendingShots = 0;
   const hitTs = [], critTs = [], killTs = [];   // znaczniki czasu do statystyk okresów
   const shotsPerUse = Math.max(1, parseInt($('shotsPerUse').value, 10) || 1);
-  // łupy: właściciel ('' = ja, potem członkowie drużyny w kolejności pojawienia się) -> przedmiot -> {qty, n, value, itemId}
+  // łupy: właściciel ('' = ja, potem członkowie drużyny) -> przedmiot -> {qty, n, value, itemId}
+  const me = (L2GL.messages.opts.playerName || '').trim();
   const whoCounts = new Map();
-  for (const ev of evs) if (ev.type === 'item_party' && ev.fields && ev.fields.who) whoCounts.set(ev.fields.who, (whoCounts.get(ev.fields.who) || 0) + 1);
-  const nick = canonNames(whoCounts);
+  for (const ev of evs) if ((ev.type === 'item_party' || ev.type === 'party') && ev.fields && ev.fields.who && ev.fields.who !== me) whoCounts.set(ev.fields.who, (whoCounts.get(ev.fields.who) || 0) + 1);
+  const nick = canonNames(whoCounts), nameOf = n => nick.get(n) || n;
+  const myAdena = [];   // moja Adena: tyle samo dostaje każdy obecny członek drużyny
   const lootBy = new Map([['', new Map()]]);
   const lootEvents = [];   // własne łupy do znaczników na pasku: {ts, item, qty, value}
   const addLoot = (owner, f, qty) => {
@@ -146,27 +155,38 @@ function render(panel) {
       if (f.exp) {
         samples.exp.push({ ts: ev.ts, v: f.exp });
         // Gra nie ogłasza śmierci potwora, ale każdy zabity daje jeden komunikat o XP: zaliczamy go ostatnio bitemu celowi.
-        if (lastTarget && ev.ts - lastTargetTs < 15000) { kills.set(lastTarget, (kills.get(lastTarget) || 0) + 1); killTs.push(ev.ts); lastTarget = null; }
+        if (lastTarget && ev.ts - lastTargetTs < 15000) {
+          kills.set(lastTarget, (kills.get(lastTarget) || 0) + 1); killTs.push(ev.ts);
+          killXp.set(lastTarget, (killXp.get(lastTarget) || 0) + f.exp);
+          killBal.set(lastTarget, (killBal.get(lastTarget) || 0) + pendingShots); pendingShots = 0;
+          lastKilled = lastTarget; lastTarget = null;
+        }
       }
       if (f.sp) samples.sp.push({ ts: ev.ts, v: f.sp });
     }
     if (ev.type === 'item') {
       const qty = f.qty || 1;
-      if ((f.item || '').toLowerCase() === 'adena') samples.adena.push({ ts: ev.ts, v: qty });
+      if ((f.item || '').toLowerCase() === 'adena') { samples.adena.push({ ts: ev.ts, v: qty }); myAdena.push({ ts: ev.ts, f, qty }); }
       addLoot('', f, qty);
       addProfit(ev.ts, qty * priceOf(f), true);
       lootEvents.push({ ts: ev.ts, item: f.item || '?', itemId: f.itemId, qty, value: qty * priceOf(f) });
+      if (lastKilled) killBal.set(lastKilled, (killBal.get(lastKilled) || 0) + qty * priceOf(f));
     }
-    if (ev.type === 'item_party' && f.who) {
-      const qty = f.qty || 1; addLoot(nick.get(f.who) || f.who, f, qty);
+    // Adena innych członków liczy się z mojej (podział po równo), więc ich komunikaty o Adenie tylko potwierdzają członkostwo
+    if (ev.type === 'item_party' && f.who && (f.item || '').toLowerCase() !== 'adena') {
+      const qty = f.qty || 1; addLoot(nameOf(f.who), f, qty);
       addProfit(ev.ts, qty * priceOf(f), false);
     }
     if (ev.type === 'shot' && f.item) {
       // zużyte shoty: ujemna ilość w łupach, tyle na użycie, ile ustawiono dla broni; koszt obniża zysk
       addLoot('', f, -shotsPerUse);
       addProfit(ev.ts, -shotsPerUse * priceOf(f), true);
+      pendingShots -= shotsPerUse * priceOf(f);
     }
   }
+  // Adena członków drużyny: przy każdej mojej Adenie tyle samo dla każdego, kto był wtedy w drużynie
+  const partyIv = L2GL.party.intervals(evs, nameOf, me);
+  for (const a of myAdena) for (const n of L2GL.party.membersAt(partyIv, a.ts)) { addLoot(n, a.f, a.qty); addProfit(a.ts, a.qty * priceOf(a.f), false); }
   if (panel === L2GL.dashboard.current && $('sessionDur')) $('sessionDur').textContent = view.session ? fmt.dur(end - start) : '–';   // czas sesji w górnym pasku
 
   // pasek linii czasu: XP i zysk na godzinę z całej sesji, znaczniki drogich łupów, ramka zakresu
@@ -221,46 +241,26 @@ function render(panel) {
   });
   if (panel.tl && !panel.tl.isAll()) fillPeriod('p3', periodCells(range.from, range.to));
 
+  // łupy: moje w lewym panelu, członków drużyny w prawym (każdy z nagłówkiem: nick, okresy w drużynie, wartość)
+  const totalOf = m => [...m.values()].reduce((s, l) => s + l.value, 0);
+  const mine = lootBy.get('');
   const tb = q('loot').querySelector('tbody'); tb.innerHTML = '';
-  for (const [owner, m] of lootBy) {
-    if (lootBy.size > 1) {   // nagłówki właścicieli tylko, gdy jest łup drużyny
-      const total = [...m.values()].reduce((s, l) => s + l.value, 0);
-      const tr = document.createElement('tr'); tr.className = 'owner';
-      tr.innerHTML = '<th colspan="3"></th><th class="num"></th>';
-      tr.children[0].textContent = owner ? owner : 'Ty'; tr.children[1].textContent = fmt.n(total);
-      tb.append(tr);
-    }
-    // najpierw przedmioty z bazy (wg ilości), na końcu te spoza bazy (bez identyfikatora i ceny)
-    for (const [item, l] of [...m.entries()].sort((a, b) => (!!b[1].itemId - !!a[1].itemId) || b[1].qty - a[1].qty)) {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td></td><td class="num">${fmt.n(l.qty)}</td><td class="num">${l.n}</td><td class="num">${fmt.n(l.value)}</td>`;
-      const icon = l.itemId && window.L2_GAMEDATA && window.L2_GAMEDATA.items[l.itemId] && window.L2_GAMEDATA.items[l.itemId][4];
-      if (icon) { const im = new Image(); im.className = 'icon'; im.src = `img/items/${icon}.png`; im.alt = ''; im.onerror = () => im.remove(); tr.firstChild.append(im); }
-      if (l.itemId) { const a = document.createElement('a'); a.href = wikiUrl(l.itemId, item); a.target = '_blank'; a.rel = 'noopener'; a.textContent = item; tr.firstChild.append(a); }
-      else tr.firstChild.append(item);
-      // miejsce w kategorii: plakietka klasy i rząd diamencików (po jednym na przedmiot w kategorii, od najlepszego), własny podświetlony;
-      // receptura albo kluczowy składnik pokazuje kategorię swojego produktu
-      const gd = window.L2_GAMEDATA, target = l.itemId && gd && gd.made && gd.made[l.itemId] || l.itemId;
-      const rk = target && gd && gd.items[target] && gd.items[target][5], members = rk && gd.cats && gd.cats[rk[2]];
-      if (members) {
-        const grade = gd.items[target][2] || 'NG', weapon = members[0].length === 3;
-        const via = target !== l.itemId ? `${/^Recipe/.test(item) ? 'receptura na' : 'składnik na'}: ${gd.items[target][0]}; ` : '';
-        const tag = document.createElement('span'); tag.className = `grade g-${grade}`; tag.textContent = grade;
-        tag.title = `${via}${rk[0]}. miejsce wśród ${rk[1]} w kategorii: ${rk[2]} (${weapon ? 'według P.Atk' : 'według ceny sklepowej; wiki nie podaje obrony'})`;
-        const dots = document.createElement('span'); dots.className = 'dots';
-        // diamenciki od najtańszego do najdroższego (przy tej samej cenie od słabszego)
-        const price = m => (gd.items[m[0]] && gd.items[m[0]][3]) || 0;
-        for (const m of [...members].sort((a, b) => price(a) - price(b) || (a[1] || 0) - (b[1] || 0))) {
-          const d = document.createElement('i'); d.className = 'dot' + (m[0] === target ? ' me' : '');
-          const it = gd.items[m[0]];
-          d.title = it ? `${it[0]}: ${weapon ? `P.Atk ${m[1]}, M.Atk ${m[2]}, cena ${fmt.n(it[3])}` : `cena ${fmt.n(m[1])}`}` : '';
-          dots.append(d);
-        }
-        tr.firstChild.append(' ', tag, ' ', dots);
-      }
-      tb.append(tr);
-    }
+  lootRows(tb, mine);
+  q('lootMineTotal').textContent = fmt.n(totalOf(mine));
+  const ptb = q('lootParty').querySelector('tbody'); ptb.innerHTML = '';
+  const others = [...lootBy.entries()].filter(([o, m]) => o && m.size).sort((x, y) => totalOf(y[1]) - totalOf(x[1]));
+  const clock = t => new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  for (const [owner, m] of others) {
+    const tr = document.createElement('tr'); tr.className = 'owner';
+    tr.innerHTML = '<th colspan="3"></th><th class="num"></th>';
+    tr.children[0].textContent = owner; tr.children[1].textContent = fmt.n(totalOf(m));
+    const iv = partyIv.get(owner);
+    if (iv) tr.title = 'w drużynie: ' + iv.map(([x, y]) => `${clock(x)}–${y === Infinity ? 'nadal' : clock(y)}`).join(', ');
+    ptb.append(tr);
+    lootRows(ptb, m);
   }
+  q('lootPartyTotal').textContent = fmt.n(others.reduce((s, [, m]) => s + totalOf(m), 0));
+  q('lootParty').hidden = !others.length; q('lootPartyEmpty').hidden = !!others.length;
 
   renderUnknown(panel);
 
@@ -319,6 +319,60 @@ function render(panel) {
     { label: 'zadane', data: dealt, backgroundColor: s1, borderRadius: 3, borderSkipped: 'left' },
     { label: 'otrzymane', data: received, backgroundColor: s2, borderRadius: 3, borderSkipped: 'right' },
   ], butterfly);
+
+  // Średnio na zabitego potwora: XP (oś dolna) i bilans w Adenie (oś górna, może być ujemny: shoty droższe od łupu).
+  // Zero obu osi w tym samym miejscu, żeby słupki zaczynały się z jednej linii.
+  const killed = [...kills.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
+  const avgXp = killed.map(n => Math.round(killXp.get(n) / kills.get(n)));
+  const avgBal = killed.map(n => Math.round((killBal.get(n) || 0) / kills.get(n)));
+  const xMax = Math.max(1, ...avgXp), bPos = Math.max(0, ...avgBal), bNeg = Math.max(0, ...avgBal.map(v => -v));
+  const frac = bNeg ? Math.min(0.5, bNeg / (bNeg + bPos)) : 0;   // część osi na lewo od zera (najwyżej połowa)
+  const bMax = frac ? Math.max(bPos, bNeg * (1 - frac) / frac) : Math.max(1, bPos), bMin = -bMax * frac / (1 - frac);
+  const hideNeg = v => v < 0 ? '' : fmt.n(v);
+  const avgOpts = { ...base, indexAxis: 'y',
+    scales: {
+      x: axis({ min: -xMax * frac / (1 - frac), max: xMax, ticks: { color: ink, callback: hideNeg }, title: { display: true, text: 'XP', color: ink } }),
+      x1: axis({ position: 'top', min: bMin, max: bMax, ticks: { color: ink, callback: v => fmt.n(v) }, title: { display: true, text: 'bilans (Adena)', color: ink }, grid: { drawOnChartArea: false } }),
+      y: { ticks: { color: ink }, grid: { display: false } } },
+    plugins: { legend: { labels: { color: ink, boxWidth: 12 } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt.n(c.raw)}` } } } };
+  upsert(panel, 'chMonsterAvg', 'bar', killed.map(targetLabel), [
+    { label: 'XP na zabitego', data: avgXp, xAxisID: 'x', backgroundColor: xp, borderRadius: 3 },
+    { label: 'bilans na zabitego', data: avgBal, xAxisID: 'x1', backgroundColor: avgBal.map(v => v < 0 ? cssVar('--bad') : ok), borderRadius: 3 },
+  ], avgOpts);
+}
+
+/** Wiersze tabeli łupów jednego właściciela: ikona, nazwa z odnośnikiem do wiki, miejsce w kategorii, ilość, razy, wartość. */
+function lootRows(tb, m) {
+  // najpierw przedmioty z bazy (wg ilości), na końcu te spoza bazy (bez identyfikatora i ceny)
+  for (const [item, l] of [...m.entries()].sort((a, b) => (!!b[1].itemId - !!a[1].itemId) || b[1].qty - a[1].qty)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td></td><td class="num">${fmt.n(l.qty)}</td><td class="num">${l.n}</td><td class="num">${fmt.n(l.value)}</td>`;
+    const icon = l.itemId && window.L2_GAMEDATA && window.L2_GAMEDATA.items[l.itemId] && window.L2_GAMEDATA.items[l.itemId][4];
+    if (icon) { const im = new Image(); im.className = 'icon'; im.src = `img/items/${icon}.png`; im.alt = ''; im.onerror = () => im.remove(); tr.firstChild.append(im); }
+    if (l.itemId) { const a = document.createElement('a'); a.href = wikiUrl(l.itemId, item); a.target = '_blank'; a.rel = 'noopener'; a.textContent = item; tr.firstChild.append(a); }
+    else tr.firstChild.append(item);
+    // miejsce w kategorii: plakietka klasy i rząd diamencików (po jednym na przedmiot w kategorii, od najlepszego), własny podświetlony;
+    // receptura albo kluczowy składnik pokazuje kategorię swojego produktu
+    const gd = window.L2_GAMEDATA, target = l.itemId && gd && gd.made && gd.made[l.itemId] || l.itemId;
+    const rk = target && gd && gd.items[target] && gd.items[target][5], members = rk && gd.cats && gd.cats[rk[2]];
+    if (members) {
+      const grade = gd.items[target][2] || 'NG', weapon = members[0].length === 3;
+      const via = target !== l.itemId ? `${/^Recipe/.test(item) ? 'receptura na' : 'składnik na'}: ${gd.items[target][0]}; ` : '';
+      const tag = document.createElement('span'); tag.className = `grade g-${grade}`; tag.textContent = grade;
+      tag.title = `${via}${rk[0]}. miejsce wśród ${rk[1]} w kategorii: ${rk[2]} (${weapon ? 'według P.Atk' : 'według ceny sklepowej; wiki nie podaje obrony'})`;
+      const dots = document.createElement('span'); dots.className = 'dots';
+      // diamenciki od najtańszego do najdroższego (przy tej samej cenie od słabszego)
+      const price = m => (gd.items[m[0]] && gd.items[m[0]][3]) || 0;
+      for (const m of [...members].sort((a, b) => price(a) - price(b) || (a[1] || 0) - (b[1] || 0))) {
+        const d = document.createElement('i'); d.className = 'dot' + (m[0] === target ? ' me' : '');
+        const it = gd.items[m[0]];
+        d.title = it ? `${it[0]}: ${weapon ? `P.Atk ${m[1]}, M.Atk ${m[2]}, cena ${fmt.n(it[3])}` : `cena ${fmt.n(m[1])}`}` : '';
+        dots.append(d);
+      }
+      tr.firstChild.append(' ', tag, ' ', dots);
+    }
+    tb.append(tr);
+  }
 }
 
 function upsert(panel, id, type, labels, datasets, options) {
@@ -372,7 +426,14 @@ function renderEvent(panel, ev) {
   const el = document.createElement('div'); el.className = 'ev'; el._ev = ev;
   fillRow(el, ev); rows.set(ev, el);
   const log = panel.q('log'); log.prepend(el);
-  while (log.childElementCount > 500) { rows.delete(log.lastChild._ev); log.lastChild.remove(); }
+  while (log.childElementCount > LOG_MAX) { rows.delete(log.lastChild._ev); log.lastChild.remove(); }
+  if (!panel.logBatch) logMore(panel);
+}
+/** Przycisk pod dziennikiem: rozwinięcie starszych wpisów (z ich liczbą) albo zwinięcie do najnowszych. */
+function logMore(panel) {
+  const log = panel.q('log'), b = panel.q('logMore'), rest = log.childElementCount - LOG_SHORT;
+  b.hidden = rest <= 0;
+  b.textContent = log.classList.contains('collapsed') ? `pokaż starsze (${rest})` : `zwiń do ${LOG_SHORT} najnowszych`;
 }
 /** Zdarzenia poprawione wstecz (te same obiekty, zmieniona treść): odświeżenie wierszy dziennika i przeliczenie widoku. */
 function updateEvents(panel, events) {
@@ -381,7 +442,13 @@ function updateEvents(panel, events) {
   panel.unknownN = -1;   // panel nierozpoznanych odświeża się także, gdy liczba pozycji się nie zmieniła
   scheduleRender(panel);
 }
-function redrawLog(panel) { for (const el of panel.q('log').children) rows.delete(el._ev); panel.q('log').innerHTML = ''; for (const ev of panel.view.events.slice(-500)) renderEvent(panel, ev); }
+function redrawLog(panel) {
+  for (const el of panel.q('log').children) rows.delete(el._ev);
+  panel.q('log').innerHTML = '';
+  panel.logBatch = true;
+  for (const ev of panel.view.events.slice(-LOG_MAX)) renderEvent(panel, ev);
+  panel.logBatch = false; logMore(panel);
+}
 
 L2GL.dashboard = { create, setView, addEvents, updateEvents, scheduleRender, render, redrawLog, priceOf, canonNames, wikiUrl };
 })();

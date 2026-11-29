@@ -13,7 +13,7 @@ const TYPES = [
   ['skill', 'użycie umiejętności'], ['cooldown', 'odnowienie umiejętności'], ['cast_fail', 'przerwane rzucanie'],
   ['range', 'cel poza zasięgiem'], ['resource', 'brak HP/MP/strzał'], ['inventory', 'pełny ekwipunek'],
   ['pickup_fail', 'nieudane podniesienie'], ['sweep_fail', 'nieudany sweeper'], ['level_up', 'nowy poziom'], ['death', 'śmierć'],
-  ['dmg_pet', 'obrażenia zadane przez zwierzaka'], ['exp_pet', 'XP zwierzaka'], ['crit_pet', 'krytyk zwierzaka'],
+  ['party', 'skład drużyny'], ['dmg_pet', 'obrażenia zadane przez zwierzaka'], ['exp_pet', 'XP zwierzaka'], ['crit_pet', 'krytyk zwierzaka'],
 ];
 // pole zdarzenia -> opis (do przypisania placeholderów $s1, $c1 ...)
 const FIELDS = [

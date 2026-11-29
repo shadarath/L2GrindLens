@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261129q">
+<link rel="stylesheet" href="css/app.css?v=20261129s">
 </head>
 <body>
 <header>
@@ -231,20 +231,27 @@
     <section data-rolling><h2>Obrażenia na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany.">?</span></h2><div class="chart"><canvas data-id="chDmg"></canvas></div></section>
     <section data-rolling><h2>Zysk na godzinę (Adena) <span class="help" tabindex="0" data-tip="Mój zysk: zebrane przedmioty po cenach sklepowych minus zużyte shoty po cenach z ustawień; schodzi poniżej zera, gdy shoty kosztują więcej, niż wypada. Sama Adena: tylko podniesiona Adena, bez przedmiotów i bez kosztów shotów. Cała drużyna: mój zysk plus łupy pozostałych członków drużyny (ich kosztów shotów nie widać w czacie).">?</span></h2><div class="chart"><canvas data-id="chProfit"></canvas></div></section>
     <section><h2>Obrażenia wg potwora <span class="help" tabindex="0" data-tip="Od środka w prawo obrażenia zadane, w lewo otrzymane. Liczba po x to zabite potwory danego typu, liczone po komunikatach o XP; zabicie w drużynie bez Twojego uderzenia nie zostanie policzone.">?</span></h2><div class="chart"><canvas data-id="chMonsters"></canvas></div></section>
+    <section><h2>XP i bilans na zabitego potwora <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
   </div>
   <div class="cols">
-    <section class="log-panel">
-      <h2>Dziennik zdarzeń</h2>
-      <div class="row" style="margin-bottom:8px">
-        <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="other">nierozpoznane</option></select></label>
-      </div>
-      <div data-id="log" class="log"></div>
-    </section>
     <section>
-      <h2>Łupy <span class="help" tabindex="0" data-tip="Najpierw Twoje łupy, potem łupy członków drużyny. Wartość według cen sklepowych, shoty według ustawień. Nazwa otwiera opis przedmiotu na lineage2wiki.org.">?</span></h2>
+      <h2>Moje łupy <span data-id="lootMineTotal" class="pill" title="wartość w Adenie">0</span> <span class="help" tabindex="0" data-tip="Twoje łupy (także ze spoila) i zużyte shoty jako ujemna ilość. Wartość według cen sklepowych, shoty według ustawień. Nazwa otwiera opis przedmiotu na lineage2wiki.org.">?</span></h2>
       <div class="wrap"><table class="loot" data-id="loot"><thead><tr><th>przedmiot</th><th class="num">ilość</th><th class="num">razy</th><th class="num">wartość</th></tr></thead><tbody></tbody></table></div>
     </section>
+    <section>
+      <h2>Łupy drużyny <span data-id="lootPartyTotal" class="pill" title="wartość w Adenie">0</span> <span class="help" tabindex="0" data-tip="Łupy pozostałych członków drużyny, każdy osobno. Adena dzieli się w drużynie po równo, więc każdy obecny członek dostaje tyle samo, ile Ty (komunikaty o Adenie innych nie są liczone osobno, żeby nie liczyć jej dwa razy). Skład drużyny z czatu: dołączenia i odejścia, a po dołączeniu do istniejącej drużyny (gra nie podaje wtedy składu) każdy, kto da znak życia, np. łupem albo zmianą lidera; liczony od początku tej drużyny. Członek, który się nie odezwał, nie jest widoczny.">?</span></h2>
+      <div class="wrap"><table class="loot" data-id="lootParty"><thead><tr><th>przedmiot</th><th class="num">ilość</th><th class="num">razy</th><th class="num">wartość</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" data-id="lootPartyEmpty" style="margin:8px 0 0">Brak łupów drużyny w tej sesji.</p>
+    </section>
   </div>
+  <section class="log-panel">
+    <h2>Dziennik zdarzeń</h2>
+    <div class="row" style="margin-bottom:8px">
+      <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="party">drużyna</option><option value="other">nierozpoznane</option></select></label>
+    </div>
+    <div data-id="log" class="log collapsed"></div>
+    <button data-id="logMore" class="mini log-more" hidden></button>
+  </section>
   <section>
     <h2>Nierozpoznane <span data-id="unknownCount" class="pill">0</span> <span class="help" tabindex="0" data-tip="Linie czatu, których nie udało się pewnie rozpoznać, z powodem. Nie wchodzą do statystyk. Przedmioty spoza bazy (np. questowe) nie są tu pokazywane: liczą się w łupach pod odczytaną nazwą. Linia zostaje pod obserwacją, dopóki jest na ekranie: gdy tło pod nią się zmieni, jest czytana ponownie, a lepszy odczyt poprawia zdarzenie wstecz (w dzienniku znacznik ↻). Przycisk pobiera je wszystkie z miniaturami jako jeden plik JSON; plik wystarczy przesłać do analizy.">?</span> <button data-id="btnUnknown" class="mini">Pobierz do analizy</button></h2>
     <div class="wrap"><table class="loot unknown" data-id="unknown"><thead><tr><th>czas</th><th>linia</th><th>powód</th><th>odczyt</th></tr></thead><tbody></tbody></table></div>
@@ -262,28 +269,29 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261129q"></script>
-<script src="systemmsg_sets.js?v=20261129q"></script>
-<script src="gamedata.js?v=20261129q"></script>
+<script src="systemmsg.js?v=20261129s"></script>
+<script src="systemmsg_sets.js?v=20261129s"></script>
+<script src="gamedata.js?v=20261129s"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261129q"></script>
-<script src="js/messages.js?v=20261129q"></script>
-<script src="js/lines.js?v=20261129q"></script>
-<script src="js/image.js?v=20261129q"></script>
-<script src="js/storage.js?v=20261129q"></script>
-<script src="js/capture.js?v=20261129q"></script>
-<script src="js/ocr.js?v=20261129q"></script>
+<script src="js/core.js?v=20261129s"></script>
+<script src="js/messages.js?v=20261129s"></script>
+<script src="js/lines.js?v=20261129s"></script>
+<script src="js/image.js?v=20261129s"></script>
+<script src="js/storage.js?v=20261129s"></script>
+<script src="js/capture.js?v=20261129s"></script>
+<script src="js/ocr.js?v=20261129s"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261129q"></script>
-<script src="js/dashboard.js?v=20261129q"></script>
-<script src="js/templates.js?v=20261129q"></script>
-<script src="js/importshots.js?v=20261129q"></script>
-<script src="js/marks.js?v=20261129q"></script>
-<script src="js/sessions.js?v=20261129q"></script>
-<script src="js/files.js?v=20261129q"></script>
-<script src="js/lineframes.js?v=20261129q"></script>
-<script src="js/debug.js?v=20261129q"></script>
-<script src="js/app.js?v=20261129q"></script>
+<script src="js/timeline.js?v=20261129s"></script>
+<script src="js/party.js?v=20261129s"></script>
+<script src="js/dashboard.js?v=20261129s"></script>
+<script src="js/templates.js?v=20261129s"></script>
+<script src="js/importshots.js?v=20261129s"></script>
+<script src="js/marks.js?v=20261129s"></script>
+<script src="js/sessions.js?v=20261129s"></script>
+<script src="js/files.js?v=20261129s"></script>
+<script src="js/lineframes.js?v=20261129s"></script>
+<script src="js/debug.js?v=20261129s"></script>
+<script src="js/app.js?v=20261129s"></script>
 </body>
 </html>

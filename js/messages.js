@@ -22,6 +22,10 @@ const MSG_TYPES = {
   // łup ze spoila ("... by using sweeper."): pole spoil; gdy $c1 to gracz, zdarzenie staje się jego własnym łupem (item)
   608: ['item_party', { who: 'c1', qty: 's3', item: 's2', spoil: '=1' }], 609: ['item_party', { who: 'c1', item: 's2', spoil: '=1' }],
   343: ['sweep_fail', {}], 683: ['sweep_fail', {}],
+  // skład drużyny (js/party.js): act = join / leave / joined (ja dołączam do drużyny $s1) / end (koniec mojej drużyny) / leader
+  106: ['party', { act: '=joined', who: 's1' }], 107: ['party', { act: '=join', who: 'c1' }], 108: ['party', { act: '=leave', who: 'c1' }],
+  201: ['party', { act: '=leave', who: 'c1' }], 200: ['party', { act: '=end' }], 202: ['party', { act: '=end' }], 203: ['party', { act: '=end' }],
+  1384: ['party', { act: '=leader', who: 'c1' }],
   44: ['crit', {}], 2266: ['crit', { src: 'c1' }], 1017: ['crit_pet', {}], 1028: ['crit_pet', {}], 1280: ['crit', {}],
   43: ['miss', {}], 2264: ['miss', { who: 'c1', src: 'c2' }], 2265: ['miss', { src: 'c1' }], 2268: ['miss', { src: 'c1' }], 158: ['miss', {}],
   2267: ['resist', { who: 'c1', src: 'c2' }], 2269: ['resist', { who: 'c1', src: 'c2' }], 2271: ['resist', { who: 'c1', src: 'c2' }],
@@ -449,7 +453,7 @@ function templateInfo(id) {
     baseType: bdef ? bdef[0] : 'msg', baseFields: bdef ? { ...bdef[1] } : {}, user: u, own: +id >= USER_ID && base === null };
 }
 // typy zdarzeń, z których dashboard liczy statystyki (obrażenia, krytyki, XP, łupy, zużyte shoty, zabite potwory)
-const STAT_TYPES = new Set(['dmg_dealt', 'dmg_received', 'crit', 'exp', 'item', 'item_party', 'shot']);
+const STAT_TYPES = new Set(['dmg_dealt', 'dmg_received', 'crit', 'exp', 'item', 'item_party', 'shot', 'party']);
 /** Szablony pasujące do zapytania (fragment treści albo numer), najpierw zmienione przez użytkownika. */
 function searchTemplates(q, onlyUser, limit = 40, onlyStats = false) {
   const ids = new Set([...Object.keys(setTexts()), ...Object.keys(user)]);
