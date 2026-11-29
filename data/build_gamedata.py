@@ -101,7 +101,7 @@ dup = {k: v for k, v in dup.items() if len(v) > 1}
 if dup:
     raise SystemExit(f'zduplikowane nazwy przedmiotów: {dup}')
 
-# ---- potwory: id -> [nazwa, poziom, hp, exp, sp, agresywny, typ] ----
+# ---- potwory: id -> [nazwa, poziom, hp, exp, sp, agresywny, typ] (plus wartość dropu i spoilu, niżej) ----
 monsters = {}
 for r in rows('monsters.csv'):
     monsters[r['npc_id']] = [r['name'], num(r['level']), num(r['hp']), num(r['exp']), num(r['sp']), num(r['is_aggressive']), r['type']]
@@ -125,6 +125,17 @@ def relations(name):
 
 drops = relations('monster_drops.csv')
 spoils = relations('monster_spoils.csv')
+
+
+# ---- teoretyczna średnia wartość łupu na zabicie (8. i 9. pole potwora: drop, spoil) ----
+# Suma po pozycjach: szansa × średnia ilość × cena sklepowa (przedmiot niesprzedawalny: 0). Bez kosztów (shoty itp.),
+# kar za różnicę poziomów i mnożników serwera: wartość prosto z bazy, liczona raz tutaj, a nie w przeglądarce.
+def loot_value(rel):
+    return round(sum(chance / 100 * (lo + hi) / 2 * (items[str(iid)][3] if str(iid) in items else 0) for iid, chance, lo, hi in rel))
+
+
+for mid, m in monsters.items():
+    m += [loot_value(drops.get(mid, [])), loot_value(spoils.get(mid, []))]
 
 # ---- umiejętności: id -> nazwa ----
 skills = {r['skill_id']: r['name'] for r in rows('skills.csv')}
@@ -168,7 +179,8 @@ out = os.path.join(root, 'gamedata.js')
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
     f.write('// Okrojona baza gry dla aplikacji. Wygenerowane przez data/build_gamedata.py z gamedb/*.csv, nie edytować ręcznie.\n')
     f.write('// items: id -> [nazwa, typ, klasa, cena w Adenie, ikona (img/items/<ikona>.png), opcjonalnie [miejsce, ile, kategoria]];\n')
-    f.write('// monsters: id -> [nazwa, poziom, hp, exp, sp, agresywny, typ]; cats: kategoria -> [[id, p.atk, m.atk] | [id, cena], ...] od najlepszego;\n')
+    f.write('// monsters: id -> [nazwa, poziom, hp, exp, sp, agresywny, typ, średni drop w Adenie, średni spoil w Adenie] (średnie na zabicie z tabel:\n')
+    f.write('//   szansa × średnia ilość × cena sklepowa, bez kosztów); cats: kategoria -> [[id, p.atk, m.atk] | [id, cena], ...] od najlepszego;\n')
     f.write('// made: id receptury lub kluczowego składnika -> id produktu.\n')
     f.write('// drops/spoils: monster_id -> [[item_id, szansa %, ilość min, ilość max], ...]; skills: id -> nazwa.\n')
     f.write('window.L2_GAMEDATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')

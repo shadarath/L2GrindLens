@@ -10,6 +10,7 @@ const HOUR = 3600000;
 const MARK_MULT = 3;      // znacznik Adeny: kwota co najmniej tyle razy mediana kwot Adeny w sesji
 const MARK_MAX = 60;      // najwyżej tyle znaczników na pasku (przy nadmiarze zostają najcenniejsze)
 const DEFAULT_WINDOW = 120000;
+const SHOT_RX = /soulshot|spiritshot|arrow|bolt/i;   // zużycie liczone do bilansu na potwora (bez mikstur itp.)
 const LOG_SHORT = 15;     // zwinięty dziennik: tyle najnowszych wpisów (ukrywanie reszty w css/app.css, .log.collapsed)
 const LOG_MAX = 500;      // najwyżej tyle wpisów w dzienniku
 
@@ -124,7 +125,8 @@ function render(panel) {
   let lastTarget = null, lastTargetTs = 0;
   // na zabitego potwora: XP z komunikatu zaliczonego jako zabójstwo; bilans = moje łupy od tego zabójstwa do następnego
   // (drop i spoil przychodzą po śmierci) minus shoty zużyte od poprzedniego zabójstwa (walka z tym potworem)
-  const killXp = new Map(), killBal = new Map();
+  // tylko shoty i strzały: inne zużywalne (np. mikstury działające po 20 minut) nie dotyczą jednego potwora
+  const killXp = new Map(), killLoot = new Map(), killShots = new Map(), targetIds = new Map();
   let lastKilled = null, pendingShots = 0;
   const hitTs = [], critTs = [], killTs = [];   // znaczniki czasu do statystyk okresów
   const shotsPerUse = Math.max(1, parseInt($('shotsPerUse').value, 10) || 1);
@@ -147,7 +149,7 @@ function render(panel) {
     const f = ev.fields || {};
     if (ev.type === 'dmg_dealt' && f.dmg) {
       samples.dmg.push({ ts: ev.ts, v: f.dmg }); hitTs.push(ev.ts);
-      if (f.target) { byTarget.set(f.target, (byTarget.get(f.target) || 0) + f.dmg); lastTarget = f.target; lastTargetTs = ev.ts; }
+      if (f.target) { byTarget.set(f.target, (byTarget.get(f.target) || 0) + f.dmg); lastTarget = f.target; lastTargetTs = ev.ts; if (f.targetId) targetIds.set(f.target, f.targetId); }
     }
     if (ev.type === 'crit') critTs.push(ev.ts);
     if (ev.type === 'dmg_received' && f.dmg) { samples.dmgIn.push({ ts: ev.ts, v: f.dmg }); if (f.src) bySource.set(f.src, (bySource.get(f.src) || 0) + f.dmg); }
@@ -158,7 +160,7 @@ function render(panel) {
         if (lastTarget && ev.ts - lastTargetTs < 15000) {
           kills.set(lastTarget, (kills.get(lastTarget) || 0) + 1); killTs.push(ev.ts);
           killXp.set(lastTarget, (killXp.get(lastTarget) || 0) + f.exp);
-          killBal.set(lastTarget, (killBal.get(lastTarget) || 0) + pendingShots); pendingShots = 0;
+          killShots.set(lastTarget, (killShots.get(lastTarget) || 0) + pendingShots); pendingShots = 0;
           lastKilled = lastTarget; lastTarget = null;
         }
       }
@@ -170,7 +172,7 @@ function render(panel) {
       addLoot('', f, qty);
       addProfit(ev.ts, qty * priceOf(f), true);
       lootEvents.push({ ts: ev.ts, item: f.item || '?', itemId: f.itemId, qty, value: qty * priceOf(f) });
-      if (lastKilled) killBal.set(lastKilled, (killBal.get(lastKilled) || 0) + qty * priceOf(f));
+      if (lastKilled) killLoot.set(lastKilled, (killLoot.get(lastKilled) || 0) + qty * priceOf(f));
     }
     // Adena innych członków liczy się z mojej (podział po równo), więc ich komunikaty o Adenie tylko potwierdzają członkostwo
     if (ev.type === 'item_party' && f.who && (f.item || '').toLowerCase() !== 'adena') {
@@ -181,7 +183,7 @@ function render(panel) {
       // zużyte shoty: ujemna ilość w łupach, tyle na użycie, ile ustawiono dla broni; koszt obniża zysk
       addLoot('', f, -shotsPerUse);
       addProfit(ev.ts, -shotsPerUse * priceOf(f), true);
-      pendingShots -= shotsPerUse * priceOf(f);
+      if (SHOT_RX.test(f.item)) pendingShots -= shotsPerUse * priceOf(f);
     }
   }
   // Adena członków drużyny: przy każdej mojej Adenie tyle samo dla każdego, kto był wtedy w drużynie
@@ -311,7 +313,7 @@ function render(panel) {
   const dealt = names.map(n => byTarget.get(n) || 0), received = names.map(n => -(bySource.get(n) || 0));
   const extent = Math.max(1, ...dealt, ...received.map(v => -v));
   const abs = v => fmt.n(Math.abs(v));
-  const butterfly = { ...base, indexAxis: 'y',
+  const butterfly = { ...base, indexAxis: 'y', interaction: { mode: 'index', axis: 'y', intersect: false },
     scales: { x: axis({ stacked: true, min: -extent, max: extent, ticks: { color: ink, precision: 0, callback: v => abs(v) } }), y: { stacked: true, ticks: { color: ink }, grid: { display: false } } },
     plugins: { legend: { labels: { color: ink, boxWidth: 12 } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${abs(c.raw)}` } } } };
   const targetLabel = name => kills.get(name) ? `${name} x${kills.get(name)}` : name;
@@ -321,23 +323,57 @@ function render(panel) {
   ], butterfly);
 
   // Średnio na zabitego potwora: XP (oś dolna) i bilans w Adenie (oś górna, może być ujemny: shoty droższe od łupu).
-  // Zero obu osi w tym samym miejscu, żeby słupki zaczynały się z jednej linii.
+  // Obok wartości z sesji teoretyczna średnia z tabel gry (pusty słupek z przerywanym, ciemniejszym konturem w tym samym
+  // miejscu, więc dłuższy z dwóch wystaje jak przedłużenie krótszego, a krótszy widać na tle pełnego). Zero obu osi w tym samym miejscu.
   const killed = [...kills.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
-  const avgXp = killed.map(n => Math.round(killXp.get(n) / kills.get(n)));
-  const avgBal = killed.map(n => Math.round((killBal.get(n) || 0) / kills.get(n)));
-  const xMax = Math.max(1, ...avgXp), bPos = Math.max(0, ...avgBal), bNeg = Math.max(0, ...avgBal.map(v => -v));
+  const per = (m, n) => Math.round((m.get(n) || 0) / kills.get(n));
+  const avgXp = killed.map(n => per(killXp, n));
+  const avgShots = killed.map(n => per(killShots, n));
+  const avgBal = killed.map((n, i) => per(killLoot, n) + avgShots[i]);
+  // spoil liczy się do wartości z tabel tylko w sesji, w której gracz spoiluje (sweeper udany lub nie)
+  // (własny sweep w niektórych zestawach przychodzi jako zwykłe "You have obtained", więc liczy się też użycie Spoil/Sweeper)
+  const spoiling = evs.some(e => e.type === 'sweep_fail' || (e.type === 'item' && e.fields && e.fields.spoil)
+    || (e.type === 'skill' && e.fields && /^(spoil|sweeper)\b/i.test(e.fields.skill || '')));
+  const theo = killed.map(n => theoryOf(targetIds.get(n), spoiling));
+  const thXp = theo.map(t => t ? t.exp : null);
+  const thBal = theo.map(t => t ? t.loot : null);   // prosto z bazy, bez kosztów
+  const nums = arr => arr.filter(v => v !== null);
+  const xMax = Math.max(1, ...avgXp, ...nums(thXp));
+  const bals = [...avgBal, ...nums(thBal)], bPos = Math.max(0, ...bals), bNeg = Math.max(0, ...bals.map(v => -v));
   const frac = bNeg ? Math.min(0.5, bNeg / (bNeg + bPos)) : 0;   // część osi na lewo od zera (najwyżej połowa)
   const bMax = frac ? Math.max(bPos, bNeg * (1 - frac) / frac) : Math.max(1, bPos), bMin = -bMax * frac / (1 - frac);
-  const hideNeg = v => v < 0 ? '' : fmt.n(v);
-  const avgOpts = { ...base, indexAxis: 'y',
+  const hideNeg = v => v < 0 ? '' : fmt.n(v), bad = cssVar('--bad');
+  const avgOpts = { ...base, indexAxis: 'y', interaction: { mode: 'index', axis: 'y', intersect: false },
     scales: {
-      x: axis({ min: -xMax * frac / (1 - frac), max: xMax, ticks: { color: ink, callback: hideNeg }, title: { display: true, text: 'XP', color: ink } }),
-      x1: axis({ position: 'top', min: bMin, max: bMax, ticks: { color: ink, callback: v => fmt.n(v) }, title: { display: true, text: 'bilans (Adena)', color: ink }, grid: { drawOnChartArea: false } }),
+      // stacked: false na osiach wartości, bo pary słupków (sesja, tabele) mają wspólne `stack`, żeby leżały jeden na drugim
+      x: axis({ stacked: false, min: -xMax * frac / (1 - frac), max: xMax, ticks: { color: ink, callback: hideNeg }, title: { display: true, text: 'XP', color: ink } }),
+      x1: axis({ stacked: false, position: 'top', min: bMin, max: bMax, ticks: { color: ink, callback: v => fmt.n(v) }, title: { display: true, text: 'bilans (Adena)', color: ink }, grid: { drawOnChartArea: false } }),
       y: { ticks: { color: ink }, grid: { display: false } } },
-    plugins: { legend: { labels: { color: ink, boxWidth: 12 } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt.n(c.raw)}` } } } };
+    plugins: {
+      legend: { labels: { color: ink, boxWidth: 12, generateLabels: chart => Chart.defaults.plugins.legend.labels.generateLabels(chart).map(l => {
+        const d = chart.data.datasets[l.datasetIndex];
+        return d.dashed ? { ...l, fillStyle: 'transparent', strokeStyle: d.dashed, lineWidth: 1.5, lineDash: [4, 3] } : l;
+      }) } },
+      tooltip: { multiKeyBackground: 'transparent', callbacks: {
+        label: c => c.raw === null ? `${c.dataset.label}: brak w bazie` : `${c.dataset.label}: ${fmt.n(c.raw)}`,
+        // rozbicie bilansu: z czego się składa wartość z sesji i teoretyczna
+        afterBody: items => {
+          const i = items.length ? items[0].dataIndex : -1, t = theo[i];
+          if (i < 0) return [];
+          const shots = avgShots[i] ? ` − shoty ${fmt.n(-avgShots[i])}` : '';
+          const out = ['', `bilans z sesji: łup ${fmt.n(avgBal[i] - avgShots[i])}${shots}`];
+          if (t) out.push(`teoretyczny (z bazy, bez kosztów): drop ${fmt.n(t.drop)}` + (spoiling ? ` + spoil ${fmt.n(t.spoil)}` : ' (bez spoila: w sesji nie ma Spoil/Sweeper)'));
+          return out;
+        },
+        // w dymku teoretyczna średnia też jako pusty kwadrat z przerywanym konturem
+        labelColor: c => { const d = c.dataset, col = d.dashed ? (d.dashedColors && d.dashedColors[c.dataIndex]) || d.dashed : null;
+          const bg = Array.isArray(d.backgroundColor) ? d.backgroundColor[c.dataIndex] : d.backgroundColor;
+          return col ? { borderColor: col, backgroundColor: 'transparent', borderWidth: 1.5, borderDash: [3, 2] } : { borderColor: bg, backgroundColor: bg }; } } } } };
   upsert(panel, 'chMonsterAvg', 'bar', killed.map(targetLabel), [
-    { label: 'XP na zabitego', data: avgXp, xAxisID: 'x', backgroundColor: xp, borderRadius: 3 },
-    { label: 'bilans na zabitego', data: avgBal, xAxisID: 'x1', backgroundColor: avgBal.map(v => v < 0 ? cssVar('--bad') : ok), borderRadius: 3 },
+    { label: 'XP na zabitego', data: avgXp, xAxisID: 'x', stack: 'xp', backgroundColor: xp, borderRadius: 3 },
+    { label: 'XP, teoretyczna średnia', data: thXp, xAxisID: 'x', stack: 'xp', backgroundColor: 'transparent', borderWidth: 0, dashed: darken(xp) },
+    { label: 'bilans na zabitego', data: avgBal, xAxisID: 'x1', stack: 'bal', backgroundColor: avgBal.map(v => v < 0 ? bad : ok), borderRadius: 3 },
+    { label: 'bilans, teoretyczna średnia', data: thBal, xAxisID: 'x1', stack: 'bal', backgroundColor: 'transparent', borderWidth: 0, dashed: darken(ok), dashedColors: thBal.map(v => darken(v < 0 ? bad : ok)) },
   ], avgOpts);
 }
 
@@ -374,6 +410,46 @@ function lootRows(tb, m) {
     tb.append(tr);
   }
 }
+
+/** Ciemniejszy odcień koloru #rrggbb (kontur teoretycznej średniej musi być widoczny także na tle pełnego słupka). */
+function darken(hex, k = 0.55) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return hex;
+  const n = parseInt(m[1], 16), c = sh => Math.round(((n >> sh) & 255) * k);
+  return `rgb(${c(16)}, ${c(8)}, ${c(0)})`;
+}
+
+/**
+ * Teoretyczna średnia potwora z bazy gry (gamedata.js): XP z tabeli potworów i oczekiwana wartość łupu na zabicie
+ * (szansa × średnia ilość × cena sklepowa) z dropu i spoilu, gdy `spoil`. Bez kosztów, kar za różnicę poziomów i mnożników serwera.
+ */
+function theoryOf(id, spoil) {
+  const gd = window.L2_GAMEDATA, mon = id && gd && gd.monsters[id];
+  if (!mon) return null;
+  // wartości policzone raz przy budowie bazy (data/build_gamedata.py): pola 7 i 8 potwora
+  const drop = mon[7] || 0, sp = spoil ? mon[8] || 0 : 0;
+  return { exp: mon[3], drop, spoil: sp, loot: drop + sp };
+}
+
+// Przerywany kontur słupków zbiorów z polem `dashed` (kolor; `dashedColors` dla każdego słupka osobno). Chart.js nie
+// rysuje przerywanych krawędzi słupków, więc słupek jest przezroczysty, a kontur dorysowuje ta wtyczka.
+const dashedBars = { id: 'dashedBars', afterDatasetsDraw(chart) {
+  const { ctx, chartArea: a } = chart;
+  chart.data.datasets.forEach((d, i) => {
+    if (!d.dashed || !chart.isDatasetVisible(i)) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(a.left, a.top, a.right - a.left, a.bottom - a.top); ctx.clip();
+    ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+    chart.getDatasetMeta(i).data.forEach((el, k) => {
+      if (d.data[k] === null || d.data[k] === undefined) return;
+      const { x, y, base, height, width, horizontal } = el.getProps(['x', 'y', 'base', 'height', 'width', 'horizontal'], true);
+      ctx.strokeStyle = (d.dashedColors && d.dashedColors[k]) || d.dashed;
+      if (horizontal) ctx.strokeRect(Math.min(x, base), y - height / 2, Math.abs(x - base), height);
+      else ctx.strokeRect(x - width / 2, Math.min(y, base), width, Math.abs(y - base));
+    });
+    ctx.restore();
+  });
+} };
+if (typeof Chart !== 'undefined') Chart.register(dashedBars);
 
 function upsert(panel, id, type, labels, datasets, options) {
   const c = panel.charts[id];

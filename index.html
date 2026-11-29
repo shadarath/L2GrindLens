@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261129s">
+<link rel="stylesheet" href="css/app.css?v=20261129x">
 </head>
 <body>
 <header>
@@ -231,7 +231,7 @@
     <section data-rolling><h2>Obrażenia na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany.">?</span></h2><div class="chart"><canvas data-id="chDmg"></canvas></div></section>
     <section data-rolling><h2>Zysk na godzinę (Adena) <span class="help" tabindex="0" data-tip="Mój zysk: zebrane przedmioty po cenach sklepowych minus zużyte shoty po cenach z ustawień; schodzi poniżej zera, gdy shoty kosztują więcej, niż wypada. Sama Adena: tylko podniesiona Adena, bez przedmiotów i bez kosztów shotów. Cała drużyna: mój zysk plus łupy pozostałych członków drużyny (ich kosztów shotów nie widać w czacie).">?</span></h2><div class="chart"><canvas data-id="chProfit"></canvas></div></section>
     <section><h2>Obrażenia wg potwora <span class="help" tabindex="0" data-tip="Od środka w prawo obrażenia zadane, w lewo otrzymane. Liczba po x to zabite potwory danego typu, liczone po komunikatach o XP; zabicie w drużynie bez Twojego uderzenia nie zostanie policzone.">?</span></h2><div class="chart"><canvas data-id="chMonsters"></canvas></div></section>
-    <section><h2>XP i bilans na zabitego potwora <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
+    <section><h2>XP i bilans na zabitego potwora <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Pusty słupek z przerywanym, ciemniejszym konturem to teoretyczna średnia według tabel gry: XP z tabeli potworów i oczekiwany łup (szansa × średnia ilość × cena dla każdej pozycji dropu, a spoilu, gdy w sesji używasz Spoil lub Sweeper) , prosto z bazy, bez kosztów shotów (rozbicie w dymku po najechaniu); bez kar za różnicę poziomów i mnożników serwera. Liczą się tylko shoty i strzały, inne zużywane przedmioty (np. mikstury) nie. Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
   </div>
   <div class="cols">
     <section>
@@ -269,29 +269,29 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261129s"></script>
-<script src="systemmsg_sets.js?v=20261129s"></script>
-<script src="gamedata.js?v=20261129s"></script>
+<script src="systemmsg.js?v=20261129x"></script>
+<script src="systemmsg_sets.js?v=20261129x"></script>
+<script src="gamedata.js?v=20261129x"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261129s"></script>
-<script src="js/messages.js?v=20261129s"></script>
-<script src="js/lines.js?v=20261129s"></script>
-<script src="js/image.js?v=20261129s"></script>
-<script src="js/storage.js?v=20261129s"></script>
-<script src="js/capture.js?v=20261129s"></script>
-<script src="js/ocr.js?v=20261129s"></script>
+<script src="js/core.js?v=20261129x"></script>
+<script src="js/messages.js?v=20261129x"></script>
+<script src="js/lines.js?v=20261129x"></script>
+<script src="js/image.js?v=20261129x"></script>
+<script src="js/storage.js?v=20261129x"></script>
+<script src="js/capture.js?v=20261129x"></script>
+<script src="js/ocr.js?v=20261129x"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261129s"></script>
-<script src="js/party.js?v=20261129s"></script>
-<script src="js/dashboard.js?v=20261129s"></script>
-<script src="js/templates.js?v=20261129s"></script>
-<script src="js/importshots.js?v=20261129s"></script>
-<script src="js/marks.js?v=20261129s"></script>
-<script src="js/sessions.js?v=20261129s"></script>
-<script src="js/files.js?v=20261129s"></script>
-<script src="js/lineframes.js?v=20261129s"></script>
-<script src="js/debug.js?v=20261129s"></script>
-<script src="js/app.js?v=20261129s"></script>
+<script src="js/timeline.js?v=20261129x"></script>
+<script src="js/party.js?v=20261129x"></script>
+<script src="js/dashboard.js?v=20261129x"></script>
+<script src="js/templates.js?v=20261129x"></script>
+<script src="js/importshots.js?v=20261129x"></script>
+<script src="js/marks.js?v=20261129x"></script>
+<script src="js/sessions.js?v=20261129x"></script>
+<script src="js/files.js?v=20261129x"></script>
+<script src="js/lineframes.js?v=20261129x"></script>
+<script src="js/debug.js?v=20261129x"></script>
+<script src="js/app.js?v=20261129x"></script>
 </body>
 </html>
