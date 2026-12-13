@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261129x">
+<link rel="stylesheet" href="css/app.css?v=20261213d">
 </head>
 <body>
 <header>
@@ -63,10 +63,11 @@
       <button id="btnShare" class="primary" disabled>Wybierz okno gry</button>
       <span id="shareWait" class="hint wait">Czekam na magazyn danych przeglądarki (IndexedDB)… wybór okna będzie możliwy po połączeniu, zwykle za kilka sekund.</span>
     </div>
-    <p class="hint">Gra w oknie lub w trybie borderless. Po wybraniu okna zaznacz myszą sam tekst czatu systemowego, bez ikon i krawędzi okna. Obszar jest zapamiętywany, przy następnym uruchomieniu wystarczy wybrać okno.</p>
+    <p class="hint">Gra w oknie lub w trybie borderless. Po wybraniu okna strona sama szuka okna komunikatów systemowych (wystarczy kilka linii komunikatów na ekranie): to panel z obrażeniami, XP i łupami, bez zakładek General/Trade pod spodem, które mają okna czatu. Jeśli trafi w zły panel, kliknij "Wykryj komunikaty" jeszcze raz albo zaznacz myszą sam tekst komunikatów, bez ikon i krawędzi okna. Obszar jest zapamiętywany, przy następnym uruchomieniu wystarczy wybrać okno. Na podglądzie kolorowe ramki pokazują rozpoznane okna gry (odświeżane co kilka sekund): zielona komunikaty, szara czat, czerwona status postaci, pomarańczowa cel, pozostałe okna w innych kolorach.</p>
     <canvas id="preview" class="empty" width="640" height="360"></canvas>
     <div class="row" style="margin-top:8px">
       <span class="hint">Obszar: <span id="regionInfo">nie zaznaczony</span></span>
+      <button id="btnRegionAuto" title="Szuka na obrazie kolumny linii tekstu wyrównanych do lewej, jedna pod drugą, bez zakładek pod spodem (okno komunikatów). Kolejne kliknięcie: następny kandydat.">Wykryj komunikaty</button>
       <button id="btnRegionReset">Zaznacz od nowa</button>
     </div>
   </section>
@@ -90,6 +91,10 @@
         <div class="ocr-pane"><h3>Obraz dla OCR <span class="help" tabindex="0" data-tip="Kolejne linie tak, jak trafiają do silnika odczytu: ciemny tekst na białym tle, każda na swoim miejscu w wycinku.">?</span></h3><div class="pane-box"><canvas id="ocrView" width="200" height="60"></canvas></div></div>
         <div class="ocr-pane"><h3>Surowy odczyt <span class="help" tabindex="0" data-tip="Tekst z silnika odczytu, w nawiasie pewność 0-100. Bez nasłuchu: całe widoczne okno czatu, w trakcie nasłuchu: ostatnie nowe linie.">?</span></h3><pre id="rawOcr" class="pane-box"></pre></div>
       </div>
+    </section>
+    <section>
+      <h2>Okno statusu <span class="help" tabindex="0" data-tip="Paski HP, MP i XP postaci, szukane na całym obrazie okna gry (czerwony pasek, pod nim niebieski). W trakcie sesji odczyt co sekundę trafia do zdarzeń typu status, gdy któraś wartość się zmieni. Na podglądzie w kroku Źródło obrazu znalezione okno ma przerywaną ramkę.">?</span></h2>
+      <pre id="statusRead" class="pane-box" style="min-height:4.5em"></pre>
     </section>
     <section id="lineFrames">
       <h2>Klatki jednej linii <span class="help" tabindex="0" data-tip="Jedna linia czatu śledzona przez kolejne klatki: nowy zrzut, gdy tło pod nią się zmieni (czat się przewinął albo scena się ruszyła), do 16 zrzutów. Przy każdym wycinek, maska, obraz dla OCR i odczyt; u góry wynik połączenia wszystkich: minimum (tak łączy potok: tekst jest jasny w każdej klatce, tło przyjmuje najciemniejszą wersję) i mediana dla porównania. ● oznacza zrzuty, które wziąłby potok (liczy tylko klatki z inną maską linii). Domyślnie najnowsza linia; kliknięcie linii na obrazach wyżej wybiera inną.">?</span></h2>
@@ -227,11 +232,12 @@
     <canvas data-id="tl" height="56"></canvas>
   </div>
   <div class="charts">
+    <section hidden><h2>HP, MP i XP z okna statusu <span class="help" tabindex="0" data-tip="Odczyty pasków okna statusu postaci (liczby na paskach, co sekundę, gdy coś się zmieni): HP i MP w procentach maksimum, XP w procentach bieżącego poziomu; w dymku wartości bezwzględne. W panelach okresów z tych odczytów: tempo w % poziomu na godzinę (nowy poziom liczony z przeskoku paska XP) i czas do następnego poziomu przy tym tempie. Wykres jest ukryty, dopóki okno statusu nie zostanie znalezione na obrazie gry.">?</span></h2><div class="chart"><canvas data-id="chStatus"></canvas></div></section>
     <section data-rolling><h2>XP i SP na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany. XP po lewej, SP po prawej.">?</span></h2><div class="chart"><canvas data-id="chExpSp"></canvas></div></section>
     <section data-rolling><h2>Obrażenia na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany.">?</span></h2><div class="chart"><canvas data-id="chDmg"></canvas></div></section>
     <section data-rolling><h2>Zysk na godzinę (Adena) <span class="help" tabindex="0" data-tip="Mój zysk: zebrane przedmioty po cenach sklepowych minus zużyte shoty po cenach z ustawień; schodzi poniżej zera, gdy shoty kosztują więcej, niż wypada. Sama Adena: tylko podniesiona Adena, bez przedmiotów i bez kosztów shotów. Cała drużyna: mój zysk plus łupy pozostałych członków drużyny (ich kosztów shotów nie widać w czacie).">?</span></h2><div class="chart"><canvas data-id="chProfit"></canvas></div></section>
     <section><h2>Obrażenia wg potwora <span class="help" tabindex="0" data-tip="Od środka w prawo obrażenia zadane, w lewo otrzymane. Liczba po x to zabite potwory danego typu, liczone po komunikatach o XP; zabicie w drużynie bez Twojego uderzenia nie zostanie policzone.">?</span></h2><div class="chart"><canvas data-id="chMonsters"></canvas></div></section>
-    <section><h2>XP i bilans na zabitego potwora (solo leveling) <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Pusty słupek z przerywanym, ciemniejszym konturem to teoretyczna średnia według tabel gry: XP z tabeli potworów i oczekiwany łup (szansa × średnia ilość × cena dla każdej pozycji dropu, a spoilu, gdy w sesji używasz Spoil lub Sweeper) , prosto z bazy, bez kosztów shotów (rozbicie w dymku po najechaniu); bez kar za różnicę poziomów i mnożników serwera. Liczą się tylko shoty i strzały, inne zużywane przedmioty (np. mikstury) nie. Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
+    <section><h2>XP i bilans na zabitego potwora (solo leveling) <select data-id="avgMode" class="mini" title="Składniki teoretycznej średniej bilansu"></select> <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Pusty słupek z przerywanym, ciemniejszym konturem to teoretyczna średnia według tabel gry: XP z tabeli potworów i oczekiwany łup (szansa × średnia ilość × cena dla każdej pozycji, prosto z bazy); lista obok tytułu wybiera, z czego się składa: sam drop albo drop i spoil, w obu wariantach także minus średni koszt shotów na zabicie z sesji (SS); bez wyboru spoil liczy się, gdy w sesji używasz Spoil lub Sweeper (rozbicie w dymku po najechaniu); bez kar za różnicę poziomów i mnożników serwera. Liczą się tylko shoty i strzały, inne zużywane przedmioty (np. mikstury) nie. Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
   </div>
   <div class="cols">
     <section>
@@ -247,7 +253,7 @@
   <section class="log-panel">
     <h2>Dziennik zdarzeń</h2>
     <div class="row" style="margin-bottom:8px">
-      <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="party">drużyna</option><option value="other">nierozpoznane</option></select></label>
+      <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="party">drużyna</option><option value="status">okno statusu</option><option value="other">nierozpoznane</option></select></label>
     </div>
     <div data-id="log" class="log collapsed"></div>
     <button data-id="logMore" class="mini log-more" hidden></button>
@@ -269,29 +275,31 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261129x"></script>
-<script src="systemmsg_sets.js?v=20261129x"></script>
-<script src="gamedata.js?v=20261129x"></script>
+<script src="systemmsg.js?v=20261213d"></script>
+<script src="systemmsg_sets.js?v=20261213d"></script>
+<script src="gamedata.js?v=20261213d"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261129x"></script>
-<script src="js/messages.js?v=20261129x"></script>
-<script src="js/lines.js?v=20261129x"></script>
-<script src="js/image.js?v=20261129x"></script>
-<script src="js/storage.js?v=20261129x"></script>
-<script src="js/capture.js?v=20261129x"></script>
-<script src="js/ocr.js?v=20261129x"></script>
+<script src="js/core.js?v=20261213d"></script>
+<script src="js/messages.js?v=20261213d"></script>
+<script src="js/lines.js?v=20261213d"></script>
+<script src="js/image.js?v=20261213d"></script>
+<script src="js/layout.js?v=20261213d"></script>
+<script src="js/storage.js?v=20261213d"></script>
+<script src="js/capture.js?v=20261213d"></script>
+<script src="js/ocr.js?v=20261213d"></script>
+<script src="js/screen.js?v=20261213d"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261129x"></script>
-<script src="js/party.js?v=20261129x"></script>
-<script src="js/dashboard.js?v=20261129x"></script>
-<script src="js/templates.js?v=20261129x"></script>
-<script src="js/importshots.js?v=20261129x"></script>
-<script src="js/marks.js?v=20261129x"></script>
-<script src="js/sessions.js?v=20261129x"></script>
-<script src="js/files.js?v=20261129x"></script>
-<script src="js/lineframes.js?v=20261129x"></script>
-<script src="js/debug.js?v=20261129x"></script>
-<script src="js/app.js?v=20261129x"></script>
+<script src="js/timeline.js?v=20261213d"></script>
+<script src="js/party.js?v=20261213d"></script>
+<script src="js/dashboard.js?v=20261213d"></script>
+<script src="js/templates.js?v=20261213d"></script>
+<script src="js/importshots.js?v=20261213d"></script>
+<script src="js/marks.js?v=20261213d"></script>
+<script src="js/sessions.js?v=20261213d"></script>
+<script src="js/files.js?v=20261213d"></script>
+<script src="js/lineframes.js?v=20261213d"></script>
+<script src="js/debug.js?v=20261213d"></script>
+<script src="js/app.js?v=20261213d"></script>
 </body>
 </html>

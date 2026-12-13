@@ -50,6 +50,9 @@ function showTab(n) {
   for (const i of TABS) { $('tab' + i).hidden = i !== n; $('nav' + i).classList.toggle('current', i === n); }
   updateGates();
   if (n === 2 && sourceReady()) ocr.startLive(liveViews()); else ocr.stopLive();
+  // okno statusu: odczyt w podglądzie (do sprawdzenia) i w trakcie sesji
+  if (n === 2 && cap.state.source) L2GL.screen.start(); else if (!ocr.state.running) L2GL.screen.stop();
+  watchWindows(n === 1 && !!cap.state.source);
   if (n === 4) dash.scheduleRender(current, true);
   if (n === 5) refreshHistory();
   cap.drawPreview();
@@ -97,7 +100,9 @@ function updateButtons() {
     : 'brak sesji, kliknij Start';
   updateGates();
 }
-cap.onChange(() => { $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive(liveViews()); });
+let lastSource = null;
+cap.onChange(() => {
+  if (cap.state.source !== lastSource) { lastSource = cap.state.source; L2GL.screen.resetSource(); cap.state.marks = []; watchWindows(!$('tab1').hidden && !!cap.state.source); } $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive(liveViews()); });
 
 // ---------- źródło ----------
 cap.bind($('preview'));
@@ -107,10 +112,77 @@ $('btnShare').addEventListener('click', async () => {
   try {
     const restored = await cap.shareWindow();
     if (restored) { status('Obszar czatu przywrócony.', 'ok'); showTab(nextAfterSource()); }
-    else status('Zaznacz myszą tekst czatu systemowego na podglądzie, potem "Przejdź do aktualnej sesji".');
+    else autoDetect();
   } catch (e) { status('Nie udało się przechwycić okna: ' + e.message, 'bad'); }
 });
-$('btnRegionReset').addEventListener('click', () => cap.setRegion(null, false));
+$('btnRegionReset').addEventListener('click', () => { stopRetry(); cap.setRegion(null, false); });
+
+// ---------- okna gry na podglądzie źródła (js/layout.js) ----------
+// Co WINDOWS_MS, gdy widać krok Źródło obrazu: wszystkie rozpoznane okna w kolorach wg rodzaju. Okno komunikatów
+// (bez zakładek pod tekstem) to źródło statystyk; okna czatu z zakładkami tylko dla orientacji.
+const WINDOWS_MS = 4000;
+const WIN_COLORS = { log: '#2ee87a', chat: '#a8a8a8', status: '#ff5252', target: '#ffab40' };
+const WIN_PALETTE = ['#40c4ff', '#e040fb', '#ffd740', '#18ffff', '#b2ff59', '#ff80ab', '#8c9eff', '#ffab91'];
+const WIN_MIN_CHAT = 8;   // mniejsze kolumny tekstu bez ramki to zwykle fragmenty innych okien: bez podpisu "czat"
+const scanCanvas = document.createElement('canvas');
+let winTimer = null;
+/** Pełna analiza bieżącej klatki: kandydaci na okno komunikatów i znaczniki okien na podglądzie. */
+function analyzeFrame() {
+  const [w, h] = cap.srcSize();
+  if (!cap.state.source || !w || !h) return null;
+  const img = L2GL.image.grabRegion(cap.state.source, { x: 0, y: 0, w, h }, scanCanvas);
+  const a = L2GL.layout.analyze(img, L2GL.screen.st.geo || L2GL.screen.findStatus(img));
+  let k = 0;
+  cap.state.marks = a.windows.filter(o => o.kind !== 'chat' || o.n >= WIN_MIN_CHAT).map(o => ({ ...o.rect, label: o.label,
+    color: WIN_COLORS[o.kind] || WIN_PALETTE[k++ % WIN_PALETTE.length] }));
+  cap.drawPreview();
+  return a;
+}
+function watchWindows(on) {
+  clearInterval(winTimer); winTimer = null;
+  if (!on) return;
+  analyzeFrame();
+  winTimer = setInterval(() => { if ($('tab1').hidden || !cap.state.source) watchWindows(false); else analyzeFrame(); }, WINDOWS_MS);
+}
+
+// ---------- automatyczne wykrywanie czatu (js/layout.js) ----------
+const found = { cands: [], i: 0, retry: null };
+/** Szuka okna komunikatów na bieżącej klatce i ustawia obszar; `next`: kolejny kandydat z poprzedniego wyszukiwania. */
+function detectChat(next) {
+  const [w, h] = cap.srcSize();
+  if (!cap.state.source || !w || !h) return null;
+  if (next && found.cands.length > 1) found.i = (found.i + 1) % found.cands.length;
+  else { const a = analyzeFrame(); found.cands = a ? a.chats : []; found.i = 0; }
+  const c = found.cands[found.i];
+  if (c) cap.setRegion(c.rect, true);
+  return c ? { c, k: found.i + 1, of: found.cands.length } : null;
+}
+const foundMsg = d => `Wykryto ${d.c.tabs ? 'okno czatu (z zakładkami, raczej nie komunikaty)' : 'okno komunikatów'}: ${d.c.n} linii, obszar ${d.c.rect.w}×${d.c.rect.h} przy (${d.c.rect.x}, ${d.c.rect.y})`
+  + (d.of > 1 ? `, kandydat ${d.k} z ${d.of}` : '') + '. Sprawdź zaznaczenie na podglądzie: to ma być okno komunikatów systemowych (obrażenia, XP, łupy), bez zakładek General/Trade pod spodem. '
+  + (d.of > 1 ? 'Inny panel: kliknij "Wykryj komunikaty" jeszcze raz. ' : '') + 'Możesz też zaznaczyć obszar myszą.';
+const stopRetry = () => { clearInterval(found.retry); found.retry = null; };
+/** Po wybraniu okna bez zapamiętanego obszaru: wykrywanie od razu, a gdy czat jest jeszcze pusty, ponawiane co 3 s przez minutę. */
+function autoDetect() {
+  stopRetry();
+  const d = detectChat(false);
+  if (d) { status(foundMsg(d), 'ok'); return; }
+  status('Szukam okna komunikatów… potrzeba co najmniej 5 linii komunikatów (np. po kilku ciosach). Możesz też zaznaczyć ich tekst myszą na podglądzie.');
+  let left = 20;
+  found.retry = setInterval(() => {
+    if (cap.state.region || !cap.state.source || --left < 0) { stopRetry(); return; }
+    const r = detectChat(false);
+    if (r) { stopRetry(); status(foundMsg(r), 'ok'); }
+  }, 3000);
+}
+$('btnRegionAuto').addEventListener('click', () => {
+  stopRetry();
+  if (!cap.state.source) { status('Najpierw wybierz okno gry.', 'bad'); return; }
+  // kolejne kliknięcie, gdy obszar to wciąż wykryty kandydat: następny kandydat
+  const cur = found.cands[found.i], r = cap.state.region;
+  const same = cur && r && ['x', 'y', 'w', 'h'].every(k => cur.rect[k] === r[k]);
+  const d = detectChat(same);
+  status(d ? foundMsg(d) : 'Nie znalazłem okna komunikatów: na ekranie musi być co najmniej 5 linii komunikatów jedna pod drugą. Zaznacz ich tekst myszą.', d ? 'ok' : 'bad');
+});
 { const q = new URLSearchParams(location.search).get('img');
   if (q) cap.loadImage(q).then(() => { const [w, h] = cap.srcSize(); cap.setRegion({ x: 0, y: 0, w, h }, false); }).catch(() => {}); }
 
@@ -118,8 +190,20 @@ $('btnRegionReset').addEventListener('click', () => cap.setRegion(null, false));
 ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(); };
 ocr.hooks.onEventsUpdated = events => dash.updateEvents(current, events);
 ocr.hooks.onFrame = s => { $('rawOcr').textContent = s.last ? s.last.raw : ''; };
-ocr.hooks.onSessionStart = async id => { await dash.setView(current, id, true); updateButtons(); showTab(4); status('Nasłuch trwa.', 'ok'); };
+L2GL.screen.st.onRead = r => {
+  const g = L2GL.screen.st.geo, pct = v => Math.round(v * 100) + '%';
+  $('statusRead').textContent = !g ? 'Okno statusu nie znalezione (szukam co 10 s: potrzebny widoczny pasek HP z paskiem MP tuż pod nim).'
+    : !r ? '' : `Okno przy (${g.x0}, ${g.hp[0]}), paski ${g.x1 - g.x0 + 1} px${g.frame ? '' : ' (bez ramki okna: szerokość przybliżona)'}
+`
+      + `HP ${r.hp ?? '?'}/${r.hpMax ?? '?'}  odczyt "${r.raw.hp}", pasek ${pct(r.fill.hp)}
+`
+      + `MP ${r.mp ?? '?'}/${r.mpMax ?? '?'}  odczyt "${r.raw.mp}", pasek ${pct(r.fill.mp)}
+`
+      + `XP ${r.xp ?? '?'}%  odczyt "${r.raw.xp}", pasek ${pct(r.fill.xp)}`;
+};
+ocr.hooks.onSessionStart = async id => { L2GL.screen.resetSession(); L2GL.screen.start(); await dash.setView(current, id, true); updateButtons(); showTab(4); status('Nasłuch trwa.', 'ok'); };
 ocr.hooks.onSessionStop = async id => {
+  if ($('tab2').hidden) L2GL.screen.stop();
   current.view.live = false; updateButtons(); dash.scheduleRender(current, true); status('Zatrzymano. Sesja jest w historii.');
   // podsumowanie i nazwa zakończonej sesji
   await L2GL.sessions.askName(id, current.view.events).catch(e => status('Podsumowanie sesji: ' + e.message, 'bad'));

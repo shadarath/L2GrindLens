@@ -112,6 +112,20 @@ function emit(items, lines) {
   return out;
 }
 
+/** Zdarzenia spoza czatu (okna gry czytane przez L2GL.screen): {text, type, fields} z bieżącym czasem, zapis i dashboard jak linie czatu. */
+function addEvents(list) {
+  if (!state.running || !list.length) return [];
+  const now = new Date();
+  const out = list.map(e => ({ session: state.session, ts: now.getTime(), time: now.toISOString(), ...e }));
+  for (const ev of out) {
+    state.sessionCount++;
+    L2GL.db.add(ev).then(id => { if (id !== undefined) ev.id = id; }).catch(e => status('Błąd zapisu zdarzenia: ' + e.message, 'bad'));
+  }
+  L2GL.db.patchSession({ id: state.session, start: Date.parse(state.session), end: Date.now(), count: state.sessionCount }).catch(() => {});
+  hooks.onEvents(out);
+  return out;
+}
+
 /** OCR jednej linii z jej maski: { text, conf, minWord } (pewność linii i najsłabszego słowa, 0-100). */
 async function readLine(line) {
   L2GL.image.renderLine(line, SCALE, lineCanvas);
@@ -519,5 +533,5 @@ async function stopNow() {
   hooks.onSessionStop(state.session);
 }
 
-L2GL.ocr = { trackHelpers: { locate, missed, accumulate, minLine, ACC_DIST, ACC_PAD }, state, hooks, limits, ensureWorker, processFrame, start, stop, flush, startLive, stopLive, readLine, THRESHOLD, SCALE, FPS, REASON_LABEL };
+L2GL.ocr = { trackHelpers: { locate, missed, accumulate, minLine, ACC_DIST, ACC_PAD }, state, hooks, limits, ensureWorker, processFrame, start, stop, flush, startLive, stopLive, readLine, addEvents, THRESHOLD, SCALE, FPS, REASON_LABEL };
 })();

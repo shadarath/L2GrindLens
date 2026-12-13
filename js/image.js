@@ -63,7 +63,7 @@ function colorClass(r, g, b) {
  * za obwódką (jasność 0.35-0.5) wchodziło do obrazu OCR jako szary pierścień wokół każdej litery i pewność odczytu
  * spadała do 35-76 (eksport nierozpoznanych 2026-11-15T19-33-16); z regułą obwódki 24 zamiast 14 dobrych linii na 37.
  */
-function textMask(img) {
+function textMask(img, mode = opts.mask) {
   const { width: w, height: h, data: d } = img;
   const gray = new Uint8Array(w * h), bright = new Uint8Array(w * h), loose = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < w * h; i++, p += 4) {
@@ -75,7 +75,7 @@ function textMask(img) {
   const out = new Uint8Array(w * h), soft = new Uint8Array(w * h), cls = new Uint8Array(w * h);
   let lim = 0;   // próg obwódki dla bieżącego piksela
   const dk = (x, y) => (x >= 0 && x < w && y >= 0 && y < h && gray[y * w + x] < lim) ? 1 : 0;
-  const relax = opts.mask === 'contrast', relaxed = relax ? new Uint8Array(w * h) : null;
+  const relax = mode === 'contrast', relaxed = relax ? new Uint8Array(w * h) : null;
   // ciemne po przeciwnych stronach piksela (kreska glifu ma 1-2 px): poziomo, pionowo, po obu przekątnych
   const pair = (x, y, ax, ay) => (dk(x - ax, y - ay) && (dk(x + ax, y + ay) || dk(x + 2 * ax, y + 2 * ay))) || (dk(x + ax, y + ay) && dk(x - 2 * ax, y - 2 * ay));
   const sandwich = (x, y) => pair(x, y, 1, 0) || pair(x, y, 0, 1) || pair(x, y, 1, 1) || pair(x, y, 1, -1);

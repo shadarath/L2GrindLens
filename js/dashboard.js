@@ -13,6 +13,8 @@ const DEFAULT_WINDOW = 120000;
 const SHOT_RX = /soulshot|spiritshot|arrow|bolt/i;   // zużycie liczone do bilansu na potwora (bez mikstur itp.)
 const LOG_SHORT = 15;     // zwinięty dziennik: tyle najnowszych wpisów (ukrywanie reszty w css/app.css, .log.collapsed)
 const LOG_MAX = 500;      // najwyżej tyle wpisów w dzienniku
+// składniki teoretycznego bilansu na zabitego potwora do wyboru w nagłówku wykresu: [klucz, etykieta, spoil, shoty]
+const AVG_MODES = [['drop', 'Drop', false, false], ['drop-ss', 'Drop - SS', false, true], ['spoil', 'Drop + Spoil', true, false], ['spoil-ss', 'Drop + Spoil - SS', true, true]];
 
 /** Tworzy instancję dashboardu w kontenerze `root`, który zawiera sklonowany szablon #dashTpl. */
 function create(root) {
@@ -20,6 +22,9 @@ function create(root) {
   panel.q = id => root.querySelector(`[data-id="${id}"]`);
   panel.q('logFilter').addEventListener('change', () => redrawLog(panel));
   panel.q('logMore').addEventListener('click', () => { panel.q('log').classList.toggle('collapsed'); logMore(panel); });
+  const modeSel = panel.q('avgMode');
+  for (const [key, label] of AVG_MODES) modeSel.append(new Option(label, key));
+  modeSel.addEventListener('change', () => { settings.set('monsterAvgMode', modeSel.value); scheduleRender(panel, true); });
   // przyciski w prawym górnym rogu każdego wykresu: rozszerzanie (tylko jeden naraz) i okno wygładzania
   const charts = root.querySelector('.charts');
   for (const sec of charts.querySelectorAll(':scope > section')) {
@@ -119,7 +124,19 @@ function render(panel) {
   const start = evs.length ? evs[0].ts : (view.session ? Date.parse(view.session) : 0);
   const end = running ? Date.now() : (evs.length ? evs[evs.length - 1].ts : start);
   const byTarget = new Map(), bySource = new Map(), kills = new Map();
-  const samples = { dmg: [], dmgIn: [], exp: [], sp: [], profit: [], profitTeam: [], adena: [] }; // punkty {ts, v} do średnich kroczących
+  const samples = { dmg: [], dmgIn: [], exp: [], sp: [], profit: [], profitTeam: [], adena: [], xpPct: [] }; // punkty {ts, v} do średnich kroczących
+  // okno statusu (zdarzenia "status" z js/screen.js): stan po każdym odczycie; przyrost XP w % paska poziomu
+  // (spadek o ponad 50 punktów to nowy poziom: przyrost 100 + różnica; mniejszy spadek, np. kara za śmierć, nie liczy się)
+  const statusPts = [];
+  for (const ev of evs) {
+    if (ev.type !== 'status' || !ev.fields) continue;
+    const f = ev.fields, prev = statusPts[statusPts.length - 1];
+    statusPts.push({ ts: ev.ts, ...f });
+    if (prev && prev.xp != null && f.xp != null && f.xp !== prev.xp) {
+      const d = f.xp - prev.xp, gain = d < -50 ? 100 + d : d;
+      if (gain > 0) samples.xpPct.push({ ts: ev.ts, v: gain });
+    }
+  }
   // zysk: mój (łupy minus shoty) i całej drużyny (mój plus łupy pozostałych; ich kosztów shotów nie widać w czacie)
   const addProfit = (ts, v, mine) => { if (!v) return; if (mine) samples.profit.push({ ts, v }); samples.profitTeam.push({ ts, v }); };
   let lastTarget = null, lastTargetTs = 0;
@@ -233,7 +250,16 @@ function render(panel) {
     const hours = Math.max(to - from, 60000) / 3600000;
     const sum = arr => arr.reduce((s, x) => s + (x.ts >= from && x.ts <= to ? x.v : 0), 0), cnt = arr => arr.reduce((s, t) => s + (t >= from && t <= to ? 1 : 0), 0);
     const e = sum(samples.exp), p = sum(samples.profit), h = cnt(hitTs), c = cnt(critTs);
-    return [[fmt.n(e / hours), 'XP / h'], [fmt.n(p / hours), 'zysk / h'], [(h ? Math.round(100 * c / h) : 0) + '%', 'krytyków'], [fmt.n(e), 'XP'], [fmt.n(p), 'zysk (Adena)'], [fmt.n(cnt(killTs)), 'zabitych potworów']];
+    // poziom z okna statusu: tempo w % paska na godzinę i czas do następnego poziomu przy tym tempie (od stanu na końcu okresu)
+    let pctRate = '–', eta = '–';
+    if (statusPts.length) {
+      const rate = sum(samples.xpPct) / hours;
+      let lastXp = null; for (const s of statusPts) { if (s.ts > to) break; if (s.xp != null) lastXp = s.xp; }
+      pctRate = rate.toFixed(rate < 10 ? 2 : 1).replace('.', ',') + '%';
+      if (rate > 0 && lastXp != null) { const m = Math.round((100 - lastXp) / rate * 60), hh = Math.floor(m / 60); eta = hh ? `${hh} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`; }
+    }
+    return [[fmt.n(e / hours), 'XP / h'], [fmt.n(p / hours), 'zysk / h'], [(h ? Math.round(100 * c / h) : 0) + '%', 'krytyków'], [pctRate, 'poziomu / h'],
+      [fmt.n(e), 'XP'], [fmt.n(p), 'zysk (Adena)'], [fmt.n(cnt(killTs)), 'zabitych potworów'], [eta, 'do poziomu']];
   };
   const fillPeriod = (id, cells) => { const box = q(id); if (!box) return; box.innerHTML = ''; for (const [v, label] of cells) { const d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b></b><span></span>'; d.children[0].textContent = v; d.children[1].textContent = label; box.append(d); } };
   PERIODS.forEach(([, win], i) => {
@@ -307,6 +333,27 @@ function render(panel) {
   const profitOpts = { ...base, scales: { x: base.scales.x, y: axis({ beginAtZero: false, suggestedMin: 0, suggestedMax: 0 }) } };
   const wProfit = windowOf('chProfit');
   upsert(panel, 'chProfit', 'line', labels, [{ label: 'mój zysk', data: rolling('profit', wProfit), ...line(ok) }, { label: 'sama Adena', data: rolling('adena', wProfit), ...line(s4) }, { label: 'cała drużyna', data: rolling('profitTeam', wProfit), ...line(s2) }], profitOpts);
+  // Okno statusu: HP i MP w % maksimum oraz XP w % poziomu, wartość w punkcie = ostatni odczyt przed nim (schodki)
+  q('chStatus').closest('section').hidden = !statusPts.length;
+  if (statusPts.length) {
+    const at = [];
+    let k = -1;
+    for (const t of points) { while (k + 1 < statusPts.length && statusPts[k + 1].ts <= t) k++; at.push(k < 0 ? null : statusPts[k]); }
+    const pct = (s, v, max) => s && s[v] != null && s[max] ? Math.round(1000 * s[v] / s[max]) / 10 : null;
+    const stepLine = color => ({ ...line(color), stepped: true, tension: 0, spanGaps: true });
+    const statusOpts = { ...base, scales: { x: base.scales.x, y: axis({ min: 0, max: 100, ticks: { color: ink, callback: v => v + '%' } }) },
+      plugins: { ...base.plugins, tooltip: { callbacks: { label: c => {
+        const s = at[c.dataIndex]; if (!s) return '';
+        if (c.datasetIndex === 0) return `HP: ${s.hp}/${s.hpMax} (${c.raw}%)`;
+        if (c.datasetIndex === 1) return `MP: ${s.mp}/${s.mpMax} (${c.raw}%)`;
+        return `XP: ${String(s.xp).replace('.', ',')}% poziomu`;
+      } } } } };
+    upsert(panel, 'chStatus', 'line', labels, [
+      { label: 'HP', data: at.map(s => pct(s, 'hp', 'hpMax')), ...stepLine(cssVar('--bad')) },
+      { label: 'MP', data: at.map(s => pct(s, 'mp', 'mpMax')), ...stepLine(s1) },
+      { label: 'XP (poziomu)', data: at.map(s => s && s.xp != null ? s.xp : null), ...stepLine(xp) },
+    ], statusOpts);
+  }
   // Obrażenia wg potwora na jednym wykresie: od środka w prawo zadane, w lewo otrzymane (wartości ujemne, podpisy bez znaku).
   const names = [...new Set([...byTarget.keys(), ...bySource.keys()])]
     .sort((a, b) => ((byTarget.get(b) || 0) + (bySource.get(b) || 0)) - ((byTarget.get(a) || 0) + (bySource.get(a) || 0))).slice(0, 8);
@@ -330,13 +377,20 @@ function render(panel) {
   const avgXp = killed.map(n => per(killXp, n));
   const avgShots = killed.map(n => per(killShots, n));
   const avgBal = killed.map((n, i) => per(killLoot, n) + avgShots[i]);
-  // spoil liczy się do wartości z tabel tylko w sesji, w której gracz spoiluje (sweeper udany lub nie)
-  // (własny sweep w niektórych zestawach przychodzi jako zwykłe "You have obtained", więc liczy się też użycie Spoil/Sweeper)
-  const spoiling = evs.some(e => e.type === 'sweep_fail' || (e.type === 'item' && e.fields && e.fields.spoil)
-    || (e.type === 'skill' && e.fields && /^(spoil|sweeper)\b/i.test(e.fields.skill || '')));
-  const theo = killed.map(n => theoryOf(targetIds.get(n), spoiling));
+  // składniki teoretycznego bilansu z listy w nagłówku; bez zapisanego wyboru: ze spoilem, gdy gracz w tej sesji spoiluje
+  // (sweeper udany lub nie, przedmiot ze sweepera albo użycie Spoil/Sweeper)
+  let mode = AVG_MODES.find(m => m[0] === settings.get('monsterAvgMode', ''));
+  if (!mode) {
+    const spoiling = evs.some(e => e.type === 'sweep_fail' || (e.type === 'item' && e.fields && e.fields.spoil)
+      || (e.type === 'skill' && e.fields && /^(spoil|sweeper)\b/i.test(e.fields.skill || '')));
+    mode = AVG_MODES.find(m => m[0] === (spoiling ? 'spoil-ss' : 'drop-ss'));
+  }
+  panel.q('avgMode').value = mode[0];
+  const [, , withSpoil, withShots] = mode;
+  const theo = killed.map(n => theoryOf(targetIds.get(n)));
   const thXp = theo.map(t => t ? t.exp : null);
-  const thBal = theo.map(t => t ? t.loot : null);   // prosto z bazy, bez kosztów
+  // łup prosto z bazy; przy "- SS" minus średni koszt shotów na zabicie z sesji (bazy shotów nie ma)
+  const thBal = theo.map((t, i) => t ? t.drop + (withSpoil ? t.spoil : 0) + (withShots ? avgShots[i] : 0) : null);
   const nums = arr => arr.filter(v => v !== null);
   const xMax = Math.max(1, ...avgXp, ...nums(thXp));
   const bals = [...avgBal, ...nums(thBal)], bPos = Math.max(0, ...bals), bNeg = Math.max(0, ...bals.map(v => -v));
@@ -362,7 +416,8 @@ function render(panel) {
           if (i < 0) return [];
           const shots = avgShots[i] ? ` − shoty ${fmt.n(-avgShots[i])}` : '';
           const out = ['', `bilans z sesji: łup ${fmt.n(avgBal[i] - avgShots[i])}${shots}`];
-          if (t) out.push(`teoretyczny (z bazy, bez kosztów): drop ${fmt.n(t.drop)}` + (spoiling ? ` + spoil ${fmt.n(t.spoil)}` : ' (bez spoila: w sesji nie ma Spoil/Sweeper)'));
+          if (t) out.push(`teoretyczny (łup z bazy${withShots ? ', shoty z sesji' : ''}): drop ${fmt.n(t.drop)}`
+            + (withSpoil ? ` + spoil ${fmt.n(t.spoil)}` : '') + (withShots ? shots : ''));
           return out;
         },
         // w dymku teoretyczna średnia też jako pusty kwadrat z przerywanym konturem
@@ -421,14 +476,13 @@ function darken(hex, k = 0.55) {
 
 /**
  * Teoretyczna średnia potwora z bazy gry (gamedata.js): XP z tabeli potworów i oczekiwana wartość łupu na zabicie
- * (szansa × średnia ilość × cena sklepowa) z dropu i spoilu, gdy `spoil`. Bez kosztów, kar za różnicę poziomów i mnożników serwera.
+ * (szansa × średnia ilość × cena sklepowa) z dropu i ze spoilu. Bez kosztów, kar za różnicę poziomów i mnożników serwera.
  */
-function theoryOf(id, spoil) {
+function theoryOf(id) {
   const gd = window.L2_GAMEDATA, mon = id && gd && gd.monsters[id];
   if (!mon) return null;
   // wartości policzone raz przy budowie bazy (data/build_gamedata.py): pola 7 i 8 potwora
-  const drop = mon[7] || 0, sp = spoil ? mon[8] || 0 : 0;
-  return { exp: mon[3], drop, spoil: sp, loot: drop + sp };
+  return { exp: mon[3], drop: mon[7] || 0, spoil: mon[8] || 0 };
 }
 
 // Przerywany kontur słupków zbiorów z polem `dashed` (kolor; `dashedColors` dla każdego słupka osobno). Chart.js nie
@@ -496,9 +550,14 @@ function fillRow(el, ev) {
   el.querySelector('.f').textContent = fmtFields(f);
   el.querySelector('.txt').textContent = ev.text;
 }
-function renderEvent(panel, ev) {
+/** Czy wpis pasuje do filtra dziennika; odczyty okna statusu (co sekundę przy zmianie) tylko po wybraniu ich w filtrze. */
+function logShows(panel, ev) {
   const filter = panel.q('logFilter').value;
-  if (filter && (filter === 'other' ? !L2GL.isUnknown(ev) : ev.type !== filter)) return;   // "nierozpoznane" jak panel Nierozpoznane
+  if (!filter) return ev.type !== 'status';
+  return filter === 'other' ? L2GL.isUnknown(ev) : ev.type === filter;   // "nierozpoznane" jak panel Nierozpoznane
+}
+function renderEvent(panel, ev) {
+  if (!logShows(panel, ev)) return;
   const el = document.createElement('div'); el.className = 'ev'; el._ev = ev;
   fillRow(el, ev); rows.set(ev, el);
   const log = panel.q('log'); log.prepend(el);
@@ -522,7 +581,7 @@ function redrawLog(panel) {
   for (const el of panel.q('log').children) rows.delete(el._ev);
   panel.q('log').innerHTML = '';
   panel.logBatch = true;
-  for (const ev of panel.view.events.slice(-LOG_MAX)) renderEvent(panel, ev);
+  for (const ev of panel.view.events.filter(e => logShows(panel, e)).slice(-LOG_MAX)) renderEvent(panel, ev);
   panel.logBatch = false; logMore(panel);
 }
 

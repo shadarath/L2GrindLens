@@ -1,7 +1,7 @@
 // Źródło obrazu (okno gry, zrzut, próbka), podgląd i zaznaczanie obszaru czatu.
 (() => {
 const { $, settings } = L2GL;
-const state = { source: null, kind: null, stream: null, region: null };
+const state = { source: null, kind: null, stream: null, region: null, marks: [] };   // marks: znalezione okna gry {x, y, w, h, label, color}
 const video = document.createElement('video'); video.muted = true; video.playsInline = true;
 let preview, pctx, drag = null, previewTimer = null;
 const listeners = [];
@@ -23,9 +23,19 @@ function drawPreview() {
   const pw = Math.max(200, preview.clientWidth || 640), ph = Math.round(pw * sh / sw);
   if (preview.width !== pw || preview.height !== ph) { preview.width = pw; preview.height = ph; }
   pctx.drawImage(state.source, 0, 0, pw, ph);
+  const k = pw / sw;
+  // znalezione okna gry (js/layout.js): ramka w kolorze rodzaju okna, podpis na ciemnym tle w lewym górnym rogu
+  pctx.save(); pctx.font = 'bold 11px sans-serif'; pctx.lineWidth = 2;
+  for (const m of state.marks || []) {
+    const x = m.x * k, y = m.y * k, color = m.color || L2GL.cssVar('--s2');
+    pctx.strokeStyle = color; pctx.strokeRect(x, y, m.w * k, m.h * k);
+    const tw = pctx.measureText(m.label).width + 6, ty = Math.max(0, y);
+    pctx.fillStyle = 'rgba(0, 0, 0, .7)'; pctx.fillRect(x, ty, tw, 14);
+    pctx.fillStyle = color; pctx.fillText(m.label, x + 3, ty + 11);
+  }
+  pctx.restore();
   const r = drag || state.region;
   if (r) {
-    const k = pw / sw;
     pctx.fillStyle = L2GL.cssVar('--sel'); pctx.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
     pctx.strokeStyle = L2GL.cssVar('--accent'); pctx.lineWidth = 2; pctx.strokeRect(r.x * k, r.y * k, r.w * k, r.h * k);
   }
