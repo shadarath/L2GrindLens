@@ -11,7 +11,7 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261218j">
+<link rel="stylesheet" href="css/app.css?v=20261218r">
 </head>
 <body>
 <header>
@@ -59,6 +59,7 @@
 <nav class="steps" aria-label="Zakładki">
   <button id="nav3">Ustawienia</button>
   <button id="nav4">Aktualna sesja</button>
+  <button id="btnNotify" class="nav-icon" title="Ustawienia powiadomień"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg> Powiadomienia</button>
   <button id="nav5" class="aside">Historia sesji</button>
 </nav>
 
@@ -202,7 +203,6 @@
         <span id="currentInfo" class="hint"></span>
         <span style="flex:1"></span>
         <span id="targetPill" class="pill tgt has-tip" tabindex="0" hidden></span>
-        <button id="btnNotify" class="icon-btn" title="Powiadomienia" aria-label="Ustawienia powiadomień"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg></button>
         <span id="liveState" class="pill">zatrzymany</span>
       </div>
     </section>
@@ -213,7 +213,7 @@
 <!-- ===================== OKIENKO POWIADOMIEŃ (przycisk z dzwonkiem na pasku sesji) ===================== -->
 <dialog id="notifyDlg" class="dlg" aria-labelledby="notifyTitle">
   <div class="dlg-head"><h2 id="notifyTitle">Powiadomienia <span class="help" tabindex="0" data-tip="Przy każdym powiadomieniu niżej wybierasz: dzwonek (krótki sygnał: wyższy dla informacji, niższy podwójny dla ostrzeżeń), głos (synteza mowy przeglądarki, po polsku, jeśli system ma polski głos) albo oba. Zmiana wyboru od razu odtwarza próbkę. To samo powiadomienie powtarza się najwyżej co 15 s.">?</span></h2><button id="notifyClose" class="mini" aria-label="Zamknij">✕</button></div>
-  <div class="row"><button id="toolsTest">Test</button></div>
+  <div class="row"><label>głośność <input type="range" data-tool="volume" min="0" max="100" step="5" style="width:10em;vertical-align:middle"> <span id="toolsVolume" class="mono"></span></label> <label><input type="checkbox" data-tool="mute"> wycisz wszystkie</label> <button id="toolsTest">Test</button></div>
   <pre id="toolsLog" class="hint mono" style="margin:8px 0 0;min-height:1.2em"></pre>
   <h3>HP i MP <span class="help" tabindex="0" data-tip="Z okna statusu postaci (paski HP, MP i XP z liczbami), odczyt co sekundę. Regeneracja życia i many: gdy HP albo MP wróci do progu (np. przy odpoczynku) po spadku co najmniej 5 punktów procentowych poniżej niego. Mało życia i mało many: gdy wartość spadnie poniżej progu; ponownie dopiero po powrocie 5 punktów nad próg.">?</span></h3>
   <p id="toolsStatus" class="mono" style="margin:0 0 8px"></p>
@@ -221,6 +221,8 @@
   <div class="row"><label><input type="checkbox" data-tool="mpFull"> regeneracja many: gdy MP wróci do <input type="number" data-tool="mpFullPct" min="10" max="100" style="width:4em"> %</label> <select data-mode="mpFull" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
   <div class="row"><label><input type="checkbox" data-tool="hpLow"> mało życia, gdy HP poniżej <input type="number" data-tool="hpLowPct" min="1" max="99" style="width:4em"> %</label> <select data-mode="hpLow" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
   <div class="row"><label><input type="checkbox" data-tool="mpLow"> mało many, gdy MP poniżej <input type="number" data-tool="mpLowPct" min="1" max="99" style="width:4em"> %</label> <select data-mode="mpLow" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <h3>Alarm <span class="help" tabindex="0" data-tip="Uruchamia się, gdy otrzymujesz obrażenia, a sam nie atakujesz ani nie używasz umiejętności: po 4 sekundach bez żadnej Twojej akcji od pierwszego trafienia (np. ktoś bije postać, gdy odszedłeś od komputera). Co 8 s ostrzega: dwa razy &quot;Uwaga, jesteś atakowany&quot;, potem innymi słowami w losowej kolejności; gdy HP spadnie poniżej 1/3, ostrzega o utracie dwóch trzecich życia i co 3 s woła &quot;mejdej&quot; (poniżej 5% HP &quot;achtung&quot;); przy HP 0 milknie z ostatnim słowem. Cichnie, gdy życie od 6 s nie spada, i od razu, gdy coś zrobisz: cios, umiejętność, użycie przedmiotu lub shota, zmiana celu. Działa tylko w trakcie nasłuchu (obrażenia i akcje są z okna komunikatów, HP z okna statusu). Samego ruchu postaci aplikacja nie widzi.">?</span></h3>
+  <div class="row"><label><input type="checkbox" data-tool="alarm"> alarm, gdy otrzymujesz obrażenia, a sam nie atakujesz ani nie używasz umiejętności (po 4 s)</label></div>
   <h3>Czat <span class="help" tabindex="0" data-tip="Patrzy na okno czatu z zakładkami (nie na okno komunikatów) i rozpoznaje kanał nowej linii po kolorze, tak jak w ustawieniach czatu w grze: szept purpurowy, drużyna zielony, klan niebieskofioletowy, okrzyk pomarańczowy. Bez odczytu treści, więc powiadomienie mówi tylko, że coś przyszło. Okno czatu musi być widoczne; jeśli komunikaty systemowe też trafiają do tego okna w tym samym kolorze, powiadomienie może być fałszywe.">?</span></h3>
   <div class="row"><label><input type="checkbox" data-tool="whisper"> szept</label> <select data-mode="whisper" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
   <div class="row"><label><input type="checkbox" data-tool="partyChat"> drużyna</label> <select data-mode="partyChat" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
@@ -303,33 +305,33 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261218j"></script>
-<script src="systemmsg_sets.js?v=20261218j"></script>
-<script src="gamedata.js?v=20261218j"></script>
+<script src="systemmsg.js?v=20261218r"></script>
+<script src="systemmsg_sets.js?v=20261218r"></script>
+<script src="gamedata.js?v=20261218r"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261218j"></script>
-<script src="js/messages.js?v=20261218j"></script>
-<script src="js/lines.js?v=20261218j"></script>
-<script src="js/image.js?v=20261218j"></script>
-<script src="js/layout.js?v=20261218j"></script>
-<script src="js/storage.js?v=20261218j"></script>
-<script src="js/capture.js?v=20261218j"></script>
-<script src="js/ocr.js?v=20261218j"></script>
-<script src="js/screen.js?v=20261218j"></script>
-<script src="js/chatwatch.js?v=20261218j"></script>
-<script src="js/tools.js?v=20261218j"></script>
+<script src="js/core.js?v=20261218r"></script>
+<script src="js/messages.js?v=20261218r"></script>
+<script src="js/lines.js?v=20261218r"></script>
+<script src="js/image.js?v=20261218r"></script>
+<script src="js/layout.js?v=20261218r"></script>
+<script src="js/storage.js?v=20261218r"></script>
+<script src="js/capture.js?v=20261218r"></script>
+<script src="js/ocr.js?v=20261218r"></script>
+<script src="js/screen.js?v=20261218r"></script>
+<script src="js/chatwatch.js?v=20261218r"></script>
+<script src="js/tools.js?v=20261218r"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261218j"></script>
-<script src="js/party.js?v=20261218j"></script>
-<script src="js/dashboard.js?v=20261218j"></script>
-<script src="js/templates.js?v=20261218j"></script>
-<script src="js/importshots.js?v=20261218j"></script>
-<script src="js/marks.js?v=20261218j"></script>
-<script src="js/sessions.js?v=20261218j"></script>
-<script src="js/files.js?v=20261218j"></script>
-<script src="js/lineframes.js?v=20261218j"></script>
-<script src="js/debug.js?v=20261218j"></script>
-<script src="js/app.js?v=20261218j"></script>
+<script src="js/timeline.js?v=20261218r"></script>
+<script src="js/party.js?v=20261218r"></script>
+<script src="js/dashboard.js?v=20261218r"></script>
+<script src="js/templates.js?v=20261218r"></script>
+<script src="js/importshots.js?v=20261218r"></script>
+<script src="js/marks.js?v=20261218r"></script>
+<script src="js/sessions.js?v=20261218r"></script>
+<script src="js/files.js?v=20261218r"></script>
+<script src="js/lineframes.js?v=20261218r"></script>
+<script src="js/debug.js?v=20261218r"></script>
+<script src="js/app.js?v=20261218r"></script>
 </body>
 </html>

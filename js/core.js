@@ -38,7 +38,10 @@ L2GL.isUnknown = e => e.type === 'other' || !!(e.fields && e.fields.reason && e.
 (() => {
   let tip = null, cur = null;
   const show = el => {
-    if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; document.body.append(tip); }
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; }
+    // okno modalne (<dialog>) leży w warstwie nad całą stroną: dymek z body byłby pod nim, więc idzie do okna
+    const host = el.closest('dialog[open]') || document.body;
+    if (tip.parentElement !== host) host.append(tip);
     cur = el; tip.textContent = el.dataset.tip; tip.style.left = tip.style.top = '0px'; tip.classList.add('on');
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;

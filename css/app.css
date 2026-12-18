@@ -35,6 +35,8 @@ nav.steps { display: flex; gap: 6px; padding-block: 12px; flex-wrap: wrap; }
 nav.steps button { padding: 8px 14px; border-radius: 6px; }
 nav.steps button.current, header .cfg button.current { border-color: var(--accent); background: var(--sel); }
 nav.steps button.aside { margin-left: auto; }
+nav.steps button.nav-icon { display: inline-flex; align-items: center; gap: 6px; }
+nav.steps button.nav-icon.muted { color: var(--warn); border-color: var(--warn); }
 /* konfiguracja jednorazowa (źródło obrazu, podgląd OCR) po prawej stronie nagłówka */
 header .cfg { margin-left: auto; display: flex; gap: 6px; }
 header .cfg button { font-size: 13px; padding: 5px 10px; }
@@ -213,7 +215,6 @@ button.pill { font: inherit; font-size: 12px; cursor: pointer; background: trans
 .pill.tgt.aggro { --c: var(--s2); }     /* pomarańczowy: agresywny */
 .pill.tgt.passive { --c: var(--s1); }   /* niebieski: nieagresywny */
 .pill.tgt.social { --c: #e8c547; }
-.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
 /* okienko powiadomień */
 dialog.dlg { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 14px 18px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
 dialog.dlg::backdrop { background: rgba(0, 0, 0, .5); }

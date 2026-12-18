@@ -216,7 +216,7 @@ $('btnRegionAuto').addEventListener('click', () => {
   if (q) cap.loadImage(q).then(() => { const [w, h] = cap.srcSize(); cap.setRegion({ x: 0, y: 0, w, h }, false); }).catch(() => {}); }
 
 // ---------- OCR: zdarzenia i sesje ----------
-ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(); chatGuard(events); };
+ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(); chatGuard(events); L2GL.tools.onEvents(events); };
 /**
  * Straż obszaru w trakcie sesji: gdy większość odczytanych linii wygląda na wypowiedzi graczy ("Nick: tekst"),
  * obszar to raczej okno czatu niż komunikatów; jedno ostrzeżenie na sesję.
