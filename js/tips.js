@@ -17,10 +17,6 @@ const TIPS = [
     images: ['chat-common.png', 'consumable.png'],
   },
   {
-    text: 'Zaznaczając prostokąt z panelem komunikatów, obejmij całą ramkę, ale bez suwaka przewijania.',
-    images: ['region.png'],
-  },
-  {
     text: 'Przykrywanie okna komunikatów innymi oknami gry oraz przewijanie go może namieszać w wynikach. Lepiej tego unikać w trakcie nasłuchu.',
     images: ['overlap.png'],
   },
