@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grind Lens</title>
-<link rel="stylesheet" href="css/app.css?v=20261213d">
+<link rel="stylesheet" href="css/app.css?v=20261218f">
 </head>
 <body>
 <header>
@@ -191,14 +191,36 @@
         <button id="btnStart4" class="primary" disabled>Start</button>
         <button id="btnStop" disabled>Stop</button>
         <b id="sessionDur" class="dur" title="czas sesji">–</b>
+        <button id="charPill" class="pill char bad" title="Imię postaci z ustawień: kliknij, żeby zmienić">postać nie wybrana</button>
         <span id="currentInfo" class="hint"></span>
         <span style="flex:1"></span>
+        <span id="targetPill" class="pill tgt has-tip" tabindex="0" hidden></span>
+        <button id="btnNotify" class="icon-btn" title="Powiadomienia" aria-label="Ustawienia powiadomień"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg></button>
         <span id="liveState" class="pill">zatrzymany</span>
       </div>
     </section>
     <div id="dashCurrent" class="stack"></div>
   </div>
 </div>
+
+<!-- ===================== OKIENKO POWIADOMIEŃ (przycisk z dzwonkiem na pasku sesji) ===================== -->
+<dialog id="notifyDlg" class="dlg" aria-labelledby="notifyTitle">
+  <div class="dlg-head"><h2 id="notifyTitle">Powiadomienia <span class="help" tabindex="0" data-tip="Przy każdym powiadomieniu niżej wybierasz: dzwonek (krótki sygnał: wyższy dla informacji, niższy podwójny dla ostrzeżeń), głos (synteza mowy przeglądarki, po polsku, jeśli system ma polski głos) albo oba. Zmiana wyboru od razu odtwarza próbkę. To samo powiadomienie powtarza się najwyżej co 15 s.">?</span></h2><button id="notifyClose" class="mini" aria-label="Zamknij">✕</button></div>
+  <div class="row"><button id="toolsTest">Test</button></div>
+  <pre id="toolsLog" class="hint mono" style="margin:8px 0 0;min-height:1.2em"></pre>
+  <h3>HP i MP <span class="help" tabindex="0" data-tip="Z okna statusu postaci (paski HP, MP i XP z liczbami), odczyt co sekundę. Regeneracja życia i many: gdy HP albo MP wróci do progu (np. przy odpoczynku) po spadku co najmniej 5 punktów procentowych poniżej niego. Mało życia i mało many: gdy wartość spadnie poniżej progu; ponownie dopiero po powrocie 5 punktów nad próg.">?</span></h3>
+  <p id="toolsStatus" class="mono" style="margin:0 0 8px"></p>
+  <div class="row"><label><input type="checkbox" data-tool="hpFull"> regeneracja życia: gdy HP wróci do <input type="number" data-tool="hpFullPct" min="10" max="100" style="width:4em"> %</label> <select data-mode="hpFull" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="mpFull"> regeneracja many: gdy MP wróci do <input type="number" data-tool="mpFullPct" min="10" max="100" style="width:4em"> %</label> <select data-mode="mpFull" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="hpLow"> mało życia, gdy HP poniżej <input type="number" data-tool="hpLowPct" min="1" max="99" style="width:4em"> %</label> <select data-mode="hpLow" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="mpLow"> mało many, gdy MP poniżej <input type="number" data-tool="mpLowPct" min="1" max="99" style="width:4em"> %</label> <select data-mode="mpLow" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <h3>Czat <span class="help" tabindex="0" data-tip="Patrzy na okno czatu z zakładkami (nie na okno komunikatów) i rozpoznaje kanał nowej linii po kolorze, tak jak w ustawieniach czatu w grze: szept purpurowy, drużyna zielony, klan niebieskofioletowy, okrzyk pomarańczowy. Bez odczytu treści, więc powiadomienie mówi tylko, że coś przyszło. Okno czatu musi być widoczne; jeśli komunikaty systemowe też trafiają do tego okna w tym samym kolorze, powiadomienie może być fałszywe.">?</span></h3>
+  <div class="row"><label><input type="checkbox" data-tool="whisper"> szept</label> <select data-mode="whisper" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="partyChat"> drużyna</label> <select data-mode="partyChat" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="clanChat"> klan</label> <select data-mode="clanChat" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <div class="row"><label><input type="checkbox" data-tool="shout"> okrzyk</label> <select data-mode="shout" title="Jak powiadomić"><option value="both">dzwonek i głos</option><option value="sound">dzwonek</option><option value="voice">głos</option></select></div>
+  <p id="toolsChat" class="hint" style="margin:8px 0 0"></p>
+</dialog>
 
 <!-- ===================== HISTORIA SESJI ===================== -->
 <div id="tab5" class="stack" hidden>
@@ -228,16 +250,15 @@
     <section class="period"><h2>Ostatnie 10 minut <span class="help" tabindex="0" data-tip="Liczone od teraz w trakcie nasłuchu, od ostatniego zdarzenia w historii. Średnie na godzinę z 10 minut, więc wahają się bardziej niż dla całej sesji.">?</span></h2><div class="pairs" data-id="p2"></div></section>
   </div>
   <div class="timeline">
-    <div class="tl-head"><span class="help" tabindex="0" data-tip="Linia czasu całej sesji: XP (fioletowa) i zysk (zielona) na godzinę, ikony drogich łupów, kolorowe zakładki to Twoje znaczniki (kliknięcie: edycja). Ramka wybiera zakres dla wykresów i panelu Zaznaczenie.">?</span><span class="hint" data-id="tlInfo"></span><button class="mini" data-id="tlMark" hidden title="Znacznik w tej chwili na linii czasu, z własną nazwą i kolorem (np. zmiana miejsca, buff, śmierć). Kliknięcie znacznika na pasku pozwala go zmienić lub usunąć.">+ znacznik</button><button class="mini" data-id="tlReset" hidden>cały zakres</button></div>
-    <canvas data-id="tl" height="56"></canvas>
+    <div class="tl-head"><span class="help" tabindex="0" data-tip="Linia czasu całej sesji: XP (fioletowa) i zysk (zielona) na godzinę, ikony drogich łupów, kolorowe zakładki to Twoje znaczniki (kliknięcie: edycja; nowy dodaje przycisk z zakładką na prawo od paska, w trakcie nasłuchu). Ramka wybiera zakres dla wykresów i panelu Zaznaczenie.">?</span><span class="hint" data-id="tlInfo"></span><button class="mini" data-id="tlReset" hidden>cały zakres</button></div>
+    <div class="tl-row"><canvas data-id="tl" height="56"></canvas><button class="tl-mark" data-id="tlMark" hidden title="Dodaj znacznik w tej chwili na linii czasu, z własną nazwą i kolorem (np. zmiana miejsca, buff, śmierć). Kliknięcie znacznika na pasku pozwala go zmienić lub usunąć." aria-label="Dodaj znacznik"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v6M9 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
   </div>
   <div class="charts">
-    <section hidden><h2>HP, MP i XP z okna statusu <span class="help" tabindex="0" data-tip="Odczyty pasków okna statusu postaci (liczby na paskach, co sekundę, gdy coś się zmieni): HP i MP w procentach maksimum, XP w procentach bieżącego poziomu; w dymku wartości bezwzględne. W panelach okresów z tych odczytów: tempo w % poziomu na godzinę (nowy poziom liczony z przeskoku paska XP) i czas do następnego poziomu przy tym tempie. Wykres jest ukryty, dopóki okno statusu nie zostanie znalezione na obrazie gry.">?</span></h2><div class="chart"><canvas data-id="chStatus"></canvas></div></section>
     <section data-rolling><h2>XP i SP na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany. XP po lewej, SP po prawej.">?</span></h2><div class="chart"><canvas data-id="chExpSp"></canvas></div></section>
     <section data-rolling><h2>Obrażenia na godzinę <span class="help" tabindex="0" data-tip="Średnia z ostatniej minuty, 2, 5 lub 15 minut albo godziny (wybór obok). Dłuższe okno wygładza wykres, ale później pokazuje zmiany.">?</span></h2><div class="chart"><canvas data-id="chDmg"></canvas></div></section>
     <section data-rolling><h2>Zysk na godzinę (Adena) <span class="help" tabindex="0" data-tip="Mój zysk: zebrane przedmioty po cenach sklepowych minus zużyte shoty po cenach z ustawień; schodzi poniżej zera, gdy shoty kosztują więcej, niż wypada. Sama Adena: tylko podniesiona Adena, bez przedmiotów i bez kosztów shotów. Cała drużyna: mój zysk plus łupy pozostałych członków drużyny (ich kosztów shotów nie widać w czacie).">?</span></h2><div class="chart"><canvas data-id="chProfit"></canvas></div></section>
     <section><h2>Obrażenia wg potwora <span class="help" tabindex="0" data-tip="Od środka w prawo obrażenia zadane, w lewo otrzymane. Liczba po x to zabite potwory danego typu, liczone po komunikatach o XP; zabicie w drużynie bez Twojego uderzenia nie zostanie policzone.">?</span></h2><div class="chart"><canvas data-id="chMonsters"></canvas></div></section>
-    <section><h2>XP i bilans na zabitego potwora (solo leveling) <select data-id="avgMode" class="mini" title="Składniki teoretycznej średniej bilansu"></select> <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora danego typu (liczba po x to zabite). XP: z komunikatu o XP zaliczonego jako zabójstwo (oś dolna). Bilans: Twoje łupy od tego zabójstwa do następnego (drop, spoil) minus shoty zużyte od poprzedniego zabójstwa, po cenach sklepowych i cenach shotów z ustawień (oś górna; czerwony słupek, gdy shoty kosztowały więcej niż łup). Pusty słupek z przerywanym, ciemniejszym konturem to teoretyczna średnia według tabel gry: XP z tabeli potworów i oczekiwany łup (szansa × średnia ilość × cena dla każdej pozycji, prosto z bazy); lista obok tytułu wybiera, z czego się składa: sam drop albo drop i spoil, w obu wariantach także minus średni koszt shotów na zabicie z sesji (SS); bez wyboru spoil liczy się, gdy w sesji używasz Spoil lub Sweeper (rozbicie w dymku po najechaniu); bez kar za różnicę poziomów i mnożników serwera. Liczą się tylko shoty i strzały, inne zużywane przedmioty (np. mikstury) nie. Tylko potwory, którym zaliczono zabójstwo, najwyżej 8 najczęściej zabijanych.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
+    <section><h2>XP i bilans na zabitego potwora (solo leveling) <select data-id="avgMode" class="mini" title="Składniki teoretycznej średniej bilansu"></select> <span class="help" tabindex="0" data-tip="Średnio na jednego zabitego potwora (liczba po x to zabite), najwyżej 8 najczęstszych. XP (oś dolna): z komunikatu o XP po zabiciu. Bilans (oś górna): Twój łup do następnego zabicia minus shoty i strzały zużyte w walce, po cenach z ustawień; czerwony, gdy na minusie. Pusty słupek z przerywanym konturem: teoretyczna średnia z tabel gry (XP i oczekiwany łup), bez kar za poziom i mnożników serwera; lista obok tytułu wybiera składniki (SS: minus średni koszt shotów z sesji). Rozbicie w dymku po najechaniu.">?</span></h2><div class="chart"><canvas data-id="chMonsterAvg"></canvas></div></section>
   </div>
   <div class="cols">
     <section>
@@ -253,7 +274,7 @@
   <section class="log-panel">
     <h2>Dziennik zdarzeń</h2>
     <div class="row" style="margin-bottom:8px">
-      <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="party">drużyna</option><option value="status">okno statusu</option><option value="other">nierozpoznane</option></select></label>
+      <label>pokaż <select data-id="logFilter" style="width:auto"><option value="">wszystko</option><option value="dmg_dealt">obrażenia zadane</option><option value="dmg_received">obrażenia otrzymane</option><option value="exp">XP</option><option value="item">przedmioty</option><option value="item_party">łupy drużyny</option><option value="party">drużyna</option><option value="status">okno statusu</option><option value="buff_on">buffy nałożone</option><option value="buff_off">buffy wygasłe</option><option value="target_kill">czasy zabicia</option><option value="other">nierozpoznane</option></select></label>
     </div>
     <div data-id="log" class="log collapsed"></div>
     <button data-id="logMore" class="mini log-more" hidden></button>
@@ -275,31 +296,33 @@
   </section>
 </template>
 
-<script src="systemmsg.js?v=20261213d"></script>
-<script src="systemmsg_sets.js?v=20261213d"></script>
-<script src="gamedata.js?v=20261213d"></script>
+<script src="systemmsg.js?v=20261218f"></script>
+<script src="systemmsg_sets.js?v=20261218f"></script>
+<script src="gamedata.js?v=20261218f"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="js/core.js?v=20261213d"></script>
-<script src="js/messages.js?v=20261213d"></script>
-<script src="js/lines.js?v=20261213d"></script>
-<script src="js/image.js?v=20261213d"></script>
-<script src="js/layout.js?v=20261213d"></script>
-<script src="js/storage.js?v=20261213d"></script>
-<script src="js/capture.js?v=20261213d"></script>
-<script src="js/ocr.js?v=20261213d"></script>
-<script src="js/screen.js?v=20261213d"></script>
+<script src="js/core.js?v=20261218f"></script>
+<script src="js/messages.js?v=20261218f"></script>
+<script src="js/lines.js?v=20261218f"></script>
+<script src="js/image.js?v=20261218f"></script>
+<script src="js/layout.js?v=20261218f"></script>
+<script src="js/storage.js?v=20261218f"></script>
+<script src="js/capture.js?v=20261218f"></script>
+<script src="js/ocr.js?v=20261218f"></script>
+<script src="js/screen.js?v=20261218f"></script>
+<script src="js/chatwatch.js?v=20261218f"></script>
+<script src="js/tools.js?v=20261218f"></script>
 <script src="js/tips.js?v=20261116j"></script>
-<script src="js/timeline.js?v=20261213d"></script>
-<script src="js/party.js?v=20261213d"></script>
-<script src="js/dashboard.js?v=20261213d"></script>
-<script src="js/templates.js?v=20261213d"></script>
-<script src="js/importshots.js?v=20261213d"></script>
-<script src="js/marks.js?v=20261213d"></script>
-<script src="js/sessions.js?v=20261213d"></script>
-<script src="js/files.js?v=20261213d"></script>
-<script src="js/lineframes.js?v=20261213d"></script>
-<script src="js/debug.js?v=20261213d"></script>
-<script src="js/app.js?v=20261213d"></script>
+<script src="js/timeline.js?v=20261218f"></script>
+<script src="js/party.js?v=20261218f"></script>
+<script src="js/dashboard.js?v=20261218f"></script>
+<script src="js/templates.js?v=20261218f"></script>
+<script src="js/importshots.js?v=20261218f"></script>
+<script src="js/marks.js?v=20261218f"></script>
+<script src="js/sessions.js?v=20261218f"></script>
+<script src="js/files.js?v=20261218f"></script>
+<script src="js/lineframes.js?v=20261218f"></script>
+<script src="js/debug.js?v=20261218f"></script>
+<script src="js/app.js?v=20261218f"></script>
 </body>
 </html>

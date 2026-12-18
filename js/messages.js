@@ -36,6 +36,8 @@ const MSG_TYPES = {
   112: ['resource', { what: '=arrows' }], 129: ['inventory', {}], 422: ['inventory', {}],
   55: ['pickup_fail', { qty: 's1', item: '=Adena' }], 56: ['pickup_fail', { item: 's1' }], 57: ['pickup_fail', { qty: 's2', item: 's1' }],
   96: ['level_up', {}], 2344: ['death', { src: 'c1' }],
+  // buffy (js/tools.js: liczniki do końca działania): nałożenie, wygaśnięcie, zdjęcie
+  110: ['buff_on', { skill: 's1' }], 92: ['buff_off', { skill: 's1' }], 749: ['buff_off', { skill: 's1', removed: '=1' }],
   936: ['shot', { item: 's1' }],   // "Use $s1." - zużycie soulshotów/spiritshotów, w łupach jako ujemna ilość
   9001: ['msg', {}],
 };
@@ -49,6 +51,7 @@ const EXTRA_MSG = {
 const USER_ID = 9100;
 const BASE_TYPES = Object.fromEntries(Object.entries(MSG_TYPES).map(([k, v]) => [k, [v[0], { ...v[1] }]]));
 let baseMsgs = {}, user = {}, activeSet = '';
+let buffTwins = new Set();   // szablony o tej samej treści co nałożenie buffa (zestaw Buskola: "+ $s1" to też łup)
 // Zestawy komunikatów (systemmsg_sets.js, np. "Buskola"): różnice względem bazy, wybierane w ustawieniach.
 const sets = () => window.L2_SYSTEMMSG_SETS || {};
 /** Treści szablonów wybranego zestawu, bez zmian użytkownika. */
@@ -193,6 +196,8 @@ function build(dbm) {
     if (prev === undefined || dupRank(idStr) > dupRank(prev)) byText.set(k, idStr);
   }
   const keep = new Set(byText.values());
+  const buffText = texts[110] !== undefined ? normText(texts[110]) : null;
+  buffTwins = new Set(Object.keys(texts).filter(id => buffText !== null && normText(texts[id]) === buffText));
   for (const [idStr, raw] of Object.entries(texts)) {
     if (!keep.has(idStr)) continue;
     if (/<br>|<font|\$s\d\$|^\$[sc]\d\.?$/.test(raw)) continue;
@@ -350,8 +355,13 @@ function validName(v) {
 const NUM_FIELDS = /^(dmg|exp|sp|qty|sec)$/, OPTIONAL_NUM = /^(sp|sec)$/, NAME_FIELDS = /^(item|skill|src|target|who)$/;
 const DICT_FOR = { item: 'items', skill: 'skills', src: 'monsters', target: 'monsters' };   // who (łup drużyny) to gracz: bez słownika
 
-/** Czy wartość to imię gracza (z tolerancją na pomyłki OCR). */
+/** "You" w miejscu imienia (np. "+ Thread for You via sweeper") to zawsze gracz, nie postać o imieniu You. */
+const isYou = v => /^y[o0]u$/i.test(String(v).trim());
+/** Postać gracza w polach zdarzeń: imię z ustawień, bez niego "You". */
+const selfName = () => (opts.playerName || '').trim() || 'You';
+/** Czy wartość to imię gracza (z tolerancją na pomyłki OCR) albo "You". */
 function isPlayer(v) {
+  if (isYou(v)) return true;
   const me = normKey(opts.playerName || '');
   if (!me) return false;
   const q = normKey(v);
@@ -379,13 +389,14 @@ function fromMatch(m) {
           delete fields[name]; fields.reason = 'bad_number'; fields.badField = name;
         }
       } else if (NAME_FIELDS.test(name)) {
-        if (name !== 'item' && name !== 'skill' && isPlayer(v)) { fields[name] = opts.playerName.trim(); continue; }
+        if (name !== 'item' && name !== 'skill' && isPlayer(v)) { fields[name] = selfName(); continue; }
         const c = canon(v, DICT_FOR[name]);
         let alt = null;
         if (c) { fields[name] = c.name; fields[name + 'Id'] = c.id; if (DICT_FOR[name] === 'monsters') noteMonster(c.id); }
         else if (name === 'item' && (alt = canon(v, 'skills'))) {
-          // "You have earned Weapon Mastery.": ten sam szablon co zdobycie przedmiotu, ale nazwa jest umiejętnością
-          fields.skill = alt.name; fields.skillId = alt.id; type = 'msg';
+          // "You have earned Weapon Mastery.": ten sam szablon co zdobycie przedmiotu, ale nazwa jest umiejętnością;
+          // w zestawach, gdzie łup i nałożenie buffa mają tę samą treść ("+ $s1"), to nałożony buff
+          fields.skill = alt.name; fields.skillId = alt.id; type = buffTwins.has(String(m.id)) ? 'buff_on' : 'msg';
         } else if (name === 'skill' && (alt = canon(v, 'items'))) {
           // "You use Scroll of Escape.": ten sam szablon co użycie umiejętności, ale nazwa jest przedmiotem
           fields.item = alt.name; fields.itemId = alt.id; type = 'use_item';
@@ -397,10 +408,10 @@ function fromMatch(m) {
       } else fields[name] = v;
     }
     const me = (opts.playerName || '').trim();
+    if (type === 'item_party' && fields.spoil && fields.who === selfName()) { type = 'item'; delete fields.who; }
     if (me) {
       if (type === 'dmg_dealt' && fields.src && fields.src !== me) type = 'dmg_other';
       if (type === 'dmg_received' && fields.target && fields.target !== me) type = 'dmg_other';
-      if (type === 'item_party' && fields.spoil && fields.who === me) { type = 'item'; delete fields.who; }
       // "$c1 landed a critical hit!" innej postaci: nie do procentu krytyków gracza
       if (type === 'crit' && fields.src && fields.src !== me) type = 'crit_other';
     }
@@ -416,13 +427,26 @@ function fromMatch(m) {
  * (no_template: żaden szablon nie pasuje, bad_fields: pasuje, ale pola nie przechodzą walidacji).
  * Dopasowanie z nazwą spoza bazy (fields.reason = unknown_item/unknown_skill) ustępuje innemu bez zastrzeżeń.
  */
+/**
+ * Łup ze spoila w zestawie "+ $s2 for $c1 via sweeper" przy kilku pomyłkach OCR ("+ Thread far Ranwar via cweenar"):
+ * dłuższy szablon wypada poza próg, a krótki "+ $s1" / "+ $s2 $s1" bierze całą resztę linii jako nieznany przedmiot.
+ * Taki nieznany przedmiot z końcówką "f?r <imię> v?a <słowo>" jest rozbierany jak komunikat 608/609.
+ */
+const SWEEP_TAIL = /^(.+?)\s+[ft][oa0e][rn]\s+(\S+)\s+v[il1|!][ae]\s+\S{3,}$/i;
+function sweeperFallback(r) {
+  const f = r.fields, m = r.type === 'item' && f.reason === 'unknown_item' && SWEEP_TAIL.exec(f.item || '');
+  if (!m || !MSG_TYPES[608] || !MSG_TYPES[609]) return null;
+  const item = m[1].replace(/\s*\(s\)$/, ''), norm = Math.min(1, 1 - f.conf + 0.1);
+  return fromMatch(f.qty != null ? { id: 608, groups: { s3: String(f.qty), s2: item, c1: m[2] }, norm } : { id: 609, groups: { s2: item, c1: m[2] }, norm });
+}
 function classify(text) {
   if (templates.length) {
     const ms = matches(text);
     let flagged = null;
     for (const m of ms) {
-      const r = fromMatch(m);
+      let r = fromMatch(m);
       if (!r) continue;
+      r = sweeperFallback(r) || r;
       if (!r.fields.reason) return r;
       if (!flagged) flagged = r;
     }

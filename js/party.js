@@ -20,7 +20,7 @@ function intervals(evs, nameOf, me) {
   const disband = ts => { for (const n of [...open.keys()]) leave(n, ts); epoch = ts; };
   for (const ev of evs) {
     const f = ev.fields || {};
-    const who = f.who ? nameOf(f.who) : '', self = !who || who === me;
+    const who = f.who ? nameOf(f.who) : '', self = !who || who === me || /^you$/i.test(who);   // "You" to zawsze gracz
     if (ev.type === 'party') {
       if (f.act === 'end' || (f.act === 'leave' && self)) disband(ev.ts);
       else if (f.act === 'joined') { disband(ev.ts); if (!self) enter(who, ev.ts); }

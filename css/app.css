@@ -81,7 +81,7 @@ table.loot td.num, table.loot th.num { text-align: right; }
 .gate p { color: var(--muted); max-width: 48em; margin: 8px auto 14px; }
 /* znak zapytania z podpowiedzią po najechaniu lub po przejściu klawiaturą */
 .help { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: help; vertical-align: middle; }
-.tip { position: fixed; left: 0; top: 0; z-index: 1000; display: none; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: 12.5px/1.4 var(--sans); white-space: normal; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); pointer-events: none; }
+.tip { position: fixed; left: 0; top: 0; z-index: 1000; display: none; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: 12.5px/1.4 var(--sans); white-space: pre-line; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); pointer-events: none; }
 .tip.on { display: block; }
 /* dziennik: pola jasno, dokładny cytat z loga przygaszony */
 .ev .txt { color: var(--muted); }
@@ -200,3 +200,28 @@ table.loot .dot.me { background: var(--accent); }
 .swatch { width: 24px; height: 24px; padding: 0; border-radius: 4px; border: 2px solid transparent; cursor: pointer; }
 .swatch.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
 .k.mark { color: var(--accent); }
+
+select[data-mode] { width: auto; min-width: 9.5em; flex: none; }
+
+/* pasek sesji: pigułki postaci i celu, przycisk powiadomień */
+button.pill { font: inherit; font-size: 12px; cursor: pointer; background: transparent; padding: 1px 8px; }
+.pill.ok { border-color: var(--ok); color: var(--ok); }
+.pill.bad { border-color: var(--bad); color: var(--bad); }
+.pill.char { margin-left: 4px; }
+.pill.tgt { --c: var(--muted); --hp: 0%; color: var(--c); border-color: var(--c); cursor: help; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+  background: linear-gradient(var(--c), var(--c)) left bottom / var(--hp) 2px no-repeat; }
+.pill.tgt.aggro { --c: var(--bad); }
+.pill.tgt.passive { --c: var(--ok); }
+.pill.tgt.social { --c: #e8c547; }
+.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
+/* okienko powiadomień */
+dialog.dlg { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 14px 18px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
+dialog.dlg::backdrop { background: rgba(0, 0, 0, .5); }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dlg-head h2 { margin: 0; }
+dialog.dlg h3 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+dialog.dlg .row { margin-bottom: 4px; }
+/* znacznik: wąski przycisk za paskiem linii czasu */
+.tl-row { display: flex; gap: 4px; align-items: stretch; }
+.tl-row canvas { flex: 1; min-width: 0; }
+.tl-mark { width: 26px; padding: 0; display: grid; place-items: center; }

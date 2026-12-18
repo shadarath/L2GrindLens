@@ -25,7 +25,7 @@ const isBlue = (r, g, b) => b >= 100 && b > g + 50 && b > r + 60;
  * z odcinkami wierszy niżej, gdy pokrywają się w poziomie; potem pasy w tych samych wierszach rozcięte napisem "HP"
  * sklejane w jeden. Zwraca pasy wysokości 6-14 px: {x0, x1, y0, y1}.
  */
-function bands(img, test, minLen = 4, maxGap = 10) {
+function bands(img, test, minLen = 4, maxGap = 10, minH = 6, maxH = 14) {
   const { width: w, height: h, data: d } = img, open = [], done = [];
   const overlaps = (b, a, z) => Math.min(b.x1, z) - Math.max(b.x0, a) >= 0.7 * Math.min(b.x1 - b.x0, z - a);
   for (let y = 0; y < h; y++) {
@@ -46,7 +46,7 @@ function bands(img, test, minLen = 4, maxGap = 10) {
     for (let i = open.length - 1; i >= 0; i--) if (!open[i].hit) { done.push(open[i]); open.splice(i, 1); }
   }
   done.push(...open);
-  const out = done.filter(b => b.y1 - b.y0 >= 6 && b.y1 - b.y0 <= 14).sort((a, b) => a.x0 - b.x0);
+  const out = done.filter(b => b.y1 - b.y0 >= minH && b.y1 - b.y0 <= maxH).sort((a, b) => a.x0 - b.x0);
   // sklejanie kawałków jednego paska (napis "HP" rozcina krótki pasek przy niskim HP)
   const merged = [];
   for (const b of out) {
@@ -347,25 +347,130 @@ function setGeo(geo, remember) {
   if (remember && geo && cap.kind === 'video') settings.set('statusGeo', geo);
 }
 
-/** Jeden krok: znalezienie okna (gdy trzeba), odczyt, zdarzenie przy zmianie wartości w trakcie sesji. */
+/** Jeden krok: okno statusu (znalezienie, gdy trzeba, odczyt, zdarzenie przy zmianie w trakcie sesji) i okno celu. */
 async function tick() {
   if (st.busy || !cap.source) return;
   st.busy = true;
-  try {
-    if (!st.geo) {
-      const saved = settings.get('statusGeo', null), [sw, sh] = L2GL.capture.srcSize();
-      if (saved && cap.kind === 'video' && saved.sw === sw && saved.sh === sh && !st.lastLocate) setGeo(saved, false);
-      else if (Date.now() - st.lastLocate >= LOCATE_MS) locate();
-      if (!st.geo) { st.last = null; if (st.onRead) st.onRead(null); return; }
-    }
-    const r = await readStatus(st.geo);
-    st.last = r;
-    if (r.hp === null && r.mp === null && r.xp === null) { if (++st.misses >= LOST_READS) { setGeo(null); st.lastLocate = 0; } }
-    else st.misses = 0;
-    if (st.onRead) st.onRead(r);
-    if (L2GL.ocr.state.running) emitIfChanged(r);
-  } catch (e) { status('Okno statusu: ' + e.message, 'bad'); }
+  try { await tickStatus(); } catch (e) { status('Okno statusu: ' + e.message, 'bad'); }
+  try { await tickTarget(); } catch (e) { status('Okno celu: ' + e.message, 'bad'); }
   finally { st.busy = false; }
+}
+async function tickStatus() {
+  if (!st.geo) {
+    const saved = settings.get('statusGeo', null), [sw, sh] = L2GL.capture.srcSize();
+    if (saved && cap.kind === 'video' && saved.sw === sw && saved.sh === sh && !st.lastLocate) setGeo(saved, false);
+    else if (Date.now() - st.lastLocate >= LOCATE_MS) locate();
+    if (!st.geo) { st.last = null; if (st.onRead) st.onRead(null); return; }
+  }
+  const r = await readStatus(st.geo);
+  st.last = r;
+  if (r.hp === null && r.mp === null && r.xp === null) { if (++st.misses >= LOST_READS) { setGeo(null); st.lastLocate = 0; } }
+  else st.misses = 0;
+  if (st.onRead) st.onRead(r);
+  if (L2GL.ocr.state.running) emitIfChanged(r);
+}
+
+// ---------- okno celu ----------
+// Okno celu (domyślnie u góry na środku): nazwa celu w pasku tytułu, pod nią cienki (3-4 px) czerwony pasek HP bez
+// liczb i bez paska MP pod spodem (tym różni się od okna statusu i okna drużyny). Okno znika, gdy nic nie jest celem.
+// Szukane w górnej części klatki (TARGET_TOP), co sekundę, gdy nie ma celu; odczyt: nazwa (OCR, tylko gdy piksele
+// nazwy się zmieniły) i HP w procentach z długości czerwieni względem najdłuższej widzianej dla tego okna.
+const TARGET_TOP = 0.35;     // część wysokości klatki od góry, w której szukamy okna celu
+const TARGET_MIN_W = 150;    // najkrótszy pełny pasek HP celu
+const TARGET_LOST = 3;
+const NAME_PAD = 34;         // pomijane px po obu stronach nazwy (ikonka zwoju po lewej, przycisk zamknięcia po prawej)       // tyle odczytów bez czerwieni i bez nazwy: brak celu
+const tgt = { geo: null, misses: 0, last: null, worker: null, workerPromise: null, nameSig: null, name: '', onRead: null, lastFind: 0 };
+const nameCanvas = document.createElement('canvas'), tgrab = document.createElement('canvas');
+
+function ensureTextWorker() {
+  if (tgt.worker) return Promise.resolve(tgt.worker);
+  if (tgt.workerPromise) return tgt.workerPromise;
+  tgt.workerPromise = (async () => {
+    const w = await Tesseract.createWorker('eng', 1);
+    await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz '-" });
+    tgt.worker = w; return w;
+  })().finally(() => { tgt.workerPromise = null; });
+  return tgt.workerPromise;
+}
+
+// Czerwień paska celu ma kanały zielony i niebieski prawie równe (141,73,70 / 118,33,30 / 72,16,3); pomarańczowo-brązowe
+// dachy i drewno w świecie gry, łapane samą przewagą czerwieni, mają niebieski dużo niższy od zielonego (142,72,38).
+const isTargetRed = (r, g, b) => r >= 50 && r >= 1.5 * g && Math.abs(g - b) <= 15;
+
+/** Pasek HP celu w obrazie górnej części klatki: najszerszy cienki czerwony pas bez niebieskiego tuż pod nim. */
+function findTarget(img, status) {
+  const R = bands(img, (r, g, b) => r >= 90 && isTargetRed(r, g, b), 4, 6, 2, 6), B = bands(img, isBlue, 4, 10, 2, 14);
+  const c = R.filter(r => r.x1 - r.x0 + 1 >= TARGET_MIN_W && r.y0 >= 12
+    && !B.some(b => Math.abs(b.x0 - r.x0) <= LABEL_W && b.y0 >= r.y1 - 1 && b.y0 - r.y1 <= 8)
+    && !(status && r.x0 >= status.x0 - 4 && r.x0 <= status.x1 && r.y0 >= status.hp[0] - 4 && r.y0 <= status.xp[1]));
+  if (!c.length) return null;
+  const r = c.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0))[0];
+  return { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, full: r.x1 - r.x0 + 1 };
+}
+
+/** Odczyt okna celu: {name, id, hp (0-100), raw} albo null (brak okna). */
+async function readTarget(geo) {
+  const nameH = 18, top = Math.max(0, geo.y0 - nameH - 3);
+  const [sw] = L2GL.capture.srcSize();
+  const region = { x: geo.x0, y: top, w: Math.min(sw - geo.x0, Math.max(geo.full + 40, 520)), h: geo.y1 + 3 - top };
+  const img = L2GL.image.grabRegion(cap.source, region, tgrab), { width: w, data: d } = img;
+  // czerwień w wierszach paska: najdalsza kolumna z czerwienią w ciągu od lewej (przerwy do 6 px)
+  let last = -1;
+  const by0 = geo.y0 - top, by1 = geo.y1 - top;
+  for (let x = 0; x < w; x++) {
+    let k = 0;
+    for (let y = by0; y < by1; y++) { const p = (y * w + x) * 4; if (isTargetRed(d[p], d[p + 1], d[p + 2])) k++; }
+    if (k) last = x; else if (x - last > 6) break;
+  }
+  // pusta część paska: ciemniejsza, lekko czerwonawa linia (61,51,41) od końca czerwieni do końca paska; jej koniec
+  // to pełna długość paska (cel znaleziony przy niepełnym HP ma krótszą czerwień niż pasek)
+  const my = Math.round((by0 + by1) / 2), at = x => { const p = (my * w + x) * 4; return [d[p], d[p + 1], d[p + 2]]; };
+  if (last >= 0 && last + 3 < w) {
+    const ref = at(last + 3), lum0 = 0.299 * ref[0] + 0.587 * ref[1] + 0.114 * ref[2];
+    if (ref[0] >= 35 && ref[0] - ref[2] >= 8 && lum0 < 85) {
+      let end = last + 3, bad = 0;
+      for (let x = last + 4; x < w && bad < 2; x++) { const c = at(x); if (Math.abs(c[0] - ref[0]) + Math.abs(c[1] - ref[1]) + Math.abs(c[2] - ref[2]) < 40) { end = x; bad = 0; } else bad++; }
+      if (end + 1 > geo.full) geo.full = end + 1;
+    }
+  }
+  if (last + 1 > geo.full) geo.full = last + 1;
+  const hp = last < 0 ? 0 : Math.min(100, Math.round(100 * (last + 1) / (geo.full - 2)));   // koniec pustej części łapie 1-2 px ramki
+  // nazwa nad paskiem (jasna, w kolorze zależnym od poziomu celu, z ciemną obwódką): maska tekstu jak dla linii czatu,
+  // bo okno jest półprzezroczyste i za nazwą bywa jasne niebo; OCR tylko po zmianie pikseli nazwy
+  // bez ikonki po lewej (zwój) i przycisku zamknięcia po prawej
+  const nh = by0 - 2, nx = NAME_PAD, nw = Math.min(w, geo.full) - 2 * NAME_PAD;
+  let sig = 0; for (let y = 0; y < nh; y++) for (let x = nx; x < nx + nw; x += 2) sig = (sig * 31 + d[(y * w + x) * 4 + 2]) | 0;
+  if (sig !== tgt.nameSig) {
+    tgt.nameSig = sig; tgt.name = '';
+    const sub = new ImageData(nw, nh);
+    for (let y = 0; y < nh; y++) sub.data.set(d.subarray((y * w + nx) * 4, (y * w + nx + nw) * 4), y * nw * 4);
+    const lines = L2GL.image.segmentLines(L2GL.image.textMask(sub), 5, 2);
+    if (lines.length) {
+      L2GL.image.renderLine(lines.reduce((a, b) => b.ink > a.ink ? b : a), OCR_SCALE, nameCanvas);
+      const { data } = await (await ensureTextWorker()).recognize(nameCanvas.toDataURL('image/png'));
+      // resztki ikon na brzegach ("x", "ve"): krótkie słowa na początku i końcu
+      tgt.name = data.text.replace(/\s+/g, ' ').trim().replace(/^(\S{1,2} )+/, '').replace(/( \S{1,2})+$/, '');
+    }
+  }
+  if (last < 0 && !tgt.name) return null;
+  const c = tgt.name && L2GL.messages.canon(tgt.name, 'monsters');
+  return { name: c ? c.name : tgt.name, id: c ? c.id : null, hp, raw: tgt.name };
+}
+
+async function tickTarget() {
+  if (!tgt.geo) {
+    if (Date.now() - tgt.lastFind < READ_MS) return;
+    tgt.lastFind = Date.now();
+    const [sw, sh] = L2GL.capture.srcSize();
+    if (!sw || !sh) return;
+    tgt.geo = findTarget(L2GL.image.grabRegion(cap.source, { x: 0, y: 0, w: sw, h: Math.round(sh * TARGET_TOP) }, tgrab), st.geo);
+    tgt.nameSig = null; tgt.misses = 0;
+    if (!tgt.geo) { if (tgt.last) { tgt.last = null; if (tgt.onRead) tgt.onRead(null); } return; }
+  }
+  const r = await readTarget(tgt.geo);
+  if (!r) { if (++tgt.misses >= TARGET_LOST) { tgt.geo = null; tgt.last = null; if (tgt.onRead) tgt.onRead(null); } return; }
+  tgt.misses = 0; tgt.last = r;
+  if (tgt.onRead) tgt.onRead(r);
 }
 
 /** Zdarzenie "status" przy zmianie którejś z odczytanych wartości; nieodczytane pole zostaje z poprzedniego zdarzenia. */
@@ -389,7 +494,7 @@ function stop() { clearInterval(st.timer); st.timer = null; }
 /** Nowa sesja: pierwsze zdarzenie zawsze z pełnymi wartościami. */
 function resetSession() { st.emitted = null; }
 /** Nowe źródło obrazu: okno szukane od nowa (albo przywrócone z ustawień). */
-function resetSource() { setGeo(null); st.lastLocate = 0; st.last = null; }
+function resetSource() { setGeo(null); st.lastLocate = 0; st.last = null; tgt.geo = null; tgt.last = null; }
 
-L2GL.screen = { st, FONTS, WHITE, barImage, findStatus, readStatus, locate, start, stop, tick, resetSession, resetSource, bands, ensureWorker };
+L2GL.screen = { st, tgt, findTarget, readTarget, FONTS, WHITE, barImage, findStatus, readStatus, locate, start, stop, tick, resetSession, resetSource, bands, ensureWorker };
 })();

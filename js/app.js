@@ -50,8 +50,7 @@ function showTab(n) {
   for (const i of TABS) { $('tab' + i).hidden = i !== n; $('nav' + i).classList.toggle('current', i === n); }
   updateGates();
   if (n === 2 && sourceReady()) ocr.startLive(liveViews()); else ocr.stopLive();
-  // okno statusu: odczyt w podglądzie (do sprawdzenia) i w trakcie sesji
-  if (n === 2 && cap.state.source) L2GL.screen.start(); else if (!ocr.state.running) L2GL.screen.stop();
+  updateScreen();
   watchWindows(n === 1 && !!cap.state.source);
   if (n === 4) dash.scheduleRender(current, true);
   if (n === 5) refreshHistory();
@@ -102,7 +101,7 @@ function updateButtons() {
 }
 let lastSource = null;
 cap.onChange(() => {
-  if (cap.state.source !== lastSource) { lastSource = cap.state.source; L2GL.screen.resetSource(); cap.state.marks = []; watchWindows(!$('tab1').hidden && !!cap.state.source); } $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive(liveViews()); });
+  if (cap.state.source !== lastSource) { lastSource = cap.state.source; L2GL.screen.resetSource(); L2GL.chatWatch.resetSource(); cap.state.marks = []; watchWindows(!$('tab1').hidden && !!cap.state.source); updateScreen(); } $('preview').classList.toggle('empty', !cap.state.source); if (!cap.state.source && ocr.state.running) ocr.stop(); updateButtons(); if (!$('tab2').hidden && sourceReady()) ocr.startLive(liveViews()); });
 
 // ---------- źródło ----------
 cap.bind($('preview'));
@@ -111,7 +110,7 @@ $('btnShare').addEventListener('click', async () => {
   status('Otwieram okno wyboru… przeglądarka może potrzebować kilku sekund na miniatury okien.');
   try {
     const restored = await cap.shareWindow();
-    if (restored) { status('Obszar czatu przywrócony.', 'ok'); showTab(nextAfterSource()); }
+    if (restored) { status('Obszar komunikatów przywrócony.', 'ok'); showTab(nextAfterSource()); setTimeout(checkRestored, 800); }
     else autoDetect();
   } catch (e) { status('Nie udało się przechwycić okna: ' + e.message, 'bad'); }
 });
@@ -147,13 +146,20 @@ function watchWindows(on) {
 
 // ---------- automatyczne wykrywanie czatu (js/layout.js) ----------
 const found = { cands: [], i: 0, retry: null };
-/** Szuka okna komunikatów na bieżącej klatce i ustawia obszar; `next`: kolejny kandydat z poprzedniego wyszukiwania. */
-function detectChat(next) {
+/**
+ * Szuka okna komunikatów na bieżącej klatce i ustawia obszar; `next`: kolejny kandydat z poprzedniego wyszukiwania.
+ * `logOnly` (wykrywanie automatyczne): okna czatu z zakładkami nie ustawia, zwraca null, a found.chatOnly mówi, że
+ * widać tylko czat. Wcześniej, gdy okno komunikatów miało jeszcze za mało linii, obszar trafiał na czat graczy,
+ * zapamiętywał się i kolejne sesje czytały ogłoszenia WTB/WTS zamiast walki (sesja 2026-12-13 19:42).
+ */
+function detectChat(next, logOnly = false) {
   const [w, h] = cap.srcSize();
   if (!cap.state.source || !w || !h) return null;
   if (next && found.cands.length > 1) found.i = (found.i + 1) % found.cands.length;
   else { const a = analyzeFrame(); found.cands = a ? a.chats : []; found.i = 0; }
   const c = found.cands[found.i];
+  found.chatOnly = !!(logOnly && c && c.tabs);
+  if (found.chatOnly) return null;
   if (c) cap.setRegion(c.rect, true);
   return c ? { c, k: found.i + 1, of: found.cands.length } : null;
 }
@@ -164,15 +170,31 @@ const stopRetry = () => { clearInterval(found.retry); found.retry = null; };
 /** Po wybraniu okna bez zapamiętanego obszaru: wykrywanie od razu, a gdy czat jest jeszcze pusty, ponawiane co 3 s przez minutę. */
 function autoDetect() {
   stopRetry();
-  const d = detectChat(false);
+  const d = detectChat(false, true);
   if (d) { status(foundMsg(d), 'ok'); return; }
-  status('Szukam okna komunikatów… potrzeba co najmniej 5 linii komunikatów (np. po kilku ciosach). Możesz też zaznaczyć ich tekst myszą na podglądzie.');
-  let left = 20;
+  const waiting = () => status(found.chatOnly
+    ? 'Widzę tylko okno czatu z zakładkami (General, Trade...), a statystyki potrzebują osobnego okna komunikatów systemowych. Szukam go dalej: włącz je w grze albo zaczekaj na kilka komunikatów. Możesz też zaznaczyć jego tekst myszą.'
+    : 'Szukam okna komunikatów… potrzeba co najmniej 5 linii komunikatów (np. po kilku ciosach). Możesz też zaznaczyć ich tekst myszą na podglądzie.', found.chatOnly ? 'bad' : '');
+  waiting();
+  let left = 40;
   found.retry = setInterval(() => {
-    if (cap.state.region || !cap.state.source || --left < 0) { stopRetry(); return; }
-    const r = detectChat(false);
-    if (r) { stopRetry(); status(foundMsg(r), 'ok'); }
+    if (cap.state.region || !cap.state.source) { stopRetry(); return; }
+    if (--left < 0) { stopRetry(); status('Nie znalazłem okna komunikatów w ciągu 2 minut. Kliknij "Wykryj komunikaty", gdy będzie widoczne, albo zaznacz jego tekst myszą.', 'bad'); return; }
+    const r = detectChat(false, true);
+    if (r) { stopRetry(); status(foundMsg(r), 'ok'); } else waiting();
   }, 3000);
+}
+const area = r => r.w * r.h;
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+/** Zapamiętany obszar po wyborze okna gry: jeśli to okno czatu z zakładkami, przestawia na okno komunikatów (gdy widać). */
+function checkRestored() {
+  const r = cap.state.region, a = r && analyzeFrame();
+  if (!a) return;
+  const hit = a.chats.find(c => overlap(c.rect, r) > 0.5 * Math.min(area(c.rect), area(r)));
+  if (!hit || !hit.tabs) return;
+  const log = a.chats.find(c => !c.tabs);
+  if (log) { cap.setRegion(log.rect, true); status(`Zapamiętany obszar był oknem czatu z zakładkami, przestawiłem go na okno komunikatów (${log.n} linii przy (${log.rect.x}, ${log.rect.y})). Sprawdź na podglądzie.`, 'ok'); }
+  else status('Zapamiętany obszar to okno czatu z zakładkami, nie okno komunikatów systemowych: statystyki będą puste. Włącz okno komunikatów w grze i kliknij "Wykryj komunikaty" albo zaznacz jego tekst myszą.', 'bad');
 }
 $('btnRegionAuto').addEventListener('click', () => {
   stopRetry();
@@ -187,23 +209,50 @@ $('btnRegionAuto').addEventListener('click', () => {
   if (q) cap.loadImage(q).then(() => { const [w, h] = cap.srcSize(); cap.setRegion({ x: 0, y: 0, w, h }, false); }).catch(() => {}); }
 
 // ---------- OCR: zdarzenia i sesje ----------
-ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(); };
+ocr.hooks.onEvents = events => { dash.addEvents(current, events); updateButtons(); chatGuard(events); };
+/**
+ * Straż obszaru w trakcie sesji: gdy większość odczytanych linii wygląda na wypowiedzi graczy ("Nick: tekst"),
+ * obszar to raczej okno czatu niż komunikatów; jedno ostrzeżenie na sesję.
+ */
+const guard = { recent: [], warned: false };
+L2GL.app = { autoDetect, detectChat, checkRestored, chatGuard, guard, found, stopRetry };   // do diagnostyki z konsoli
+const CHAT_LINE = /^[^\s:]{2,20}: \S/;
+function chatGuard(events) {
+  if (guard.warned) return;
+  for (const ev of events) {
+    if (!ev.text || /^(status|target_kill|buff_on|buff_off|mark)$/.test(ev.type)) continue;
+    guard.recent.push((ev.type === 'other' || ev.type === 'msg') && CHAT_LINE.test(ev.text));
+  }
+  guard.recent = guard.recent.slice(-20);
+  if (guard.recent.length >= 15 && guard.recent.filter(Boolean).length >= 0.7 * guard.recent.length) {
+    guard.warned = true;
+    status('Odczytywane linie wyglądają na wypowiedzi graczy ("Nick: tekst"): obszar to chyba okno czatu, nie komunikatów systemowych. Zatrzymaj sesję, kliknij "Wykryj komunikaty" w kroku Źródło obrazu albo zaznacz tekst komunikatów myszą.', 'bad');
+  }
+}
+/**
+ * Odczyt okien gry (statusu i celu, js/screen.js) co sekundę: w trakcie sesji, na podglądzie OCR (do sprawdzenia)
+ * i wtedy, gdy potrzebują ich powiadomienia o HP/MP albo pigułka celu na pasku sesji.
+ */
+function updateScreen() {
+  const want = !!cap.state.source && (ocr.state.running || !$('tab2').hidden || L2GL.tools.needsScreen());
+  if (want) L2GL.screen.start(); else { L2GL.screen.stop(); L2GL.tools.onTarget(null); }
+  L2GL.chatWatch.run(!!cap.state.source && L2GL.tools.needsChat());
+}
+L2GL.screen.tgt.onRead = r => L2GL.tools.onTarget(L2GL.tools.cfg.target ? r : null);
 ocr.hooks.onEventsUpdated = events => dash.updateEvents(current, events);
 ocr.hooks.onFrame = s => { $('rawOcr').textContent = s.last ? s.last.raw : ''; };
 L2GL.screen.st.onRead = r => {
+  L2GL.tools.onStatus(r);
   const g = L2GL.screen.st.geo, pct = v => Math.round(v * 100) + '%';
   $('statusRead').textContent = !g ? 'Okno statusu nie znalezione (szukam co 10 s: potrzebny widoczny pasek HP z paskiem MP tuż pod nim).'
-    : !r ? '' : `Okno przy (${g.x0}, ${g.hp[0]}), paski ${g.x1 - g.x0 + 1} px${g.frame ? '' : ' (bez ramki okna: szerokość przybliżona)'}
-`
-      + `HP ${r.hp ?? '?'}/${r.hpMax ?? '?'}  odczyt "${r.raw.hp}", pasek ${pct(r.fill.hp)}
-`
-      + `MP ${r.mp ?? '?'}/${r.mpMax ?? '?'}  odczyt "${r.raw.mp}", pasek ${pct(r.fill.mp)}
-`
+    : !r ? '' : `Okno przy (${g.x0}, ${g.hp[0]}), paski ${g.x1 - g.x0 + 1} px${g.frame ? '' : ' (bez ramki okna: szerokość przybliżona)'}\n`
+      + `HP ${r.hp ?? '?'}/${r.hpMax ?? '?'}  odczyt "${r.raw.hp}", pasek ${pct(r.fill.hp)}\n`
+      + `MP ${r.mp ?? '?'}/${r.mpMax ?? '?'}  odczyt "${r.raw.mp}", pasek ${pct(r.fill.mp)}\n`
       + `XP ${r.xp ?? '?'}%  odczyt "${r.raw.xp}", pasek ${pct(r.fill.xp)}`;
 };
-ocr.hooks.onSessionStart = async id => { L2GL.screen.resetSession(); L2GL.screen.start(); await dash.setView(current, id, true); updateButtons(); showTab(4); status('Nasłuch trwa.', 'ok'); };
+ocr.hooks.onSessionStart = async id => { guard.recent = []; guard.warned = false; L2GL.screen.resetSession(); L2GL.tools.resetSession(); updateScreen(); await dash.setView(current, id, true); updateButtons(); showTab(4); status('Nasłuch trwa.', 'ok'); };
 ocr.hooks.onSessionStop = async id => {
-  if ($('tab2').hidden) L2GL.screen.stop();
+  updateScreen();
   current.view.live = false; updateButtons(); dash.scheduleRender(current, true); status('Zatrzymano. Sesja jest w historii.');
   // podsumowanie i nazwa zakończonej sesji
   await L2GL.sessions.askName(id, current.view.events).catch(e => status('Podsumowanie sesji: ' + e.message, 'bad'));
@@ -261,7 +310,20 @@ $('btnClearAll').addEventListener('click', () => {
 });
 
 // ---------- ustawienia ----------
-$('playerName').addEventListener('change', () => { msgs.opts.playerName = $('playerName').value.trim(); settings.set('playerName', msgs.opts.playerName); updateButtons(); });
+$('playerName').addEventListener('change', () => { msgs.opts.playerName = $('playerName').value.trim(); settings.set('playerName', msgs.opts.playerName); updateButtons(); charPill(); });
+// ---------- pasek sesji: postać, powiadomienia ----------
+/** Pigułka z imieniem postaci z ustawień: zielona, gdy wybrana, czerwona, gdy nie; kliknięcie: ustawienia. */
+function charPill() {
+  const name = (msgs.opts.playerName || '').trim(), el = $('charPill');
+  el.textContent = name || 'postać nie wybrana';
+  el.className = 'pill char ' + (name ? 'ok' : 'bad');
+  el.title = name ? `Postać: ${name}. Kliknij, żeby zmienić w ustawieniach.` : 'Imię postaci nie jest ustawione: bez niego obrażenia i łupy innych graczy mieszają się z Twoimi. Kliknij, żeby je wpisać.';
+}
+$('charPill').addEventListener('click', () => { showTab(3); $('playerName').focus(); $('playerName').scrollIntoView({ block: 'center' }); });
+const notifyDlg = $('notifyDlg');
+$('btnNotify').addEventListener('click', () => { notifyDlg.showModal(); L2GL.tools.renderChat(); });
+$('notifyClose').addEventListener('click', () => notifyDlg.close());
+notifyDlg.addEventListener('click', e => { if (e.target === notifyDlg) notifyDlg.close(); });   // kliknięcie w tło poza okienkiem
 /** Tabela cen shotów: wiersze Soulshot / Spiritshot / Blessed Spiritshot, kolumny klas; domyślnie cena sklepowa, nadpisanie w ustawieniach. */
 function buildShotPrices() {
   const table = $('shotPrices'), gd = window.L2_GAMEDATA;
@@ -300,7 +362,7 @@ $('shotsPerUse').addEventListener('change', () => { settings.set('shotsPerUse', 
 
 function loadSettings() {
   buildShotPrices();
-  $('playerName').value = settings.get('playerName', ''); msgs.opts.playerName = $('playerName').value;
+  $('playerName').value = settings.get('playerName', ''); msgs.opts.playerName = $('playerName').value; charPill();
   $('shotsPerUse').value = settings.get('shotsPerUse', 1);
   const r = settings.get('region', null);
   if (r) $('regionInfo').textContent = `${r.w}×${r.h} przy (${r.x}, ${r.y}), zapamiętany, zostanie przywrócony po wyborze okna`;
@@ -329,7 +391,7 @@ function loadSettings() {
   showFolder();
   updateButtons();
   showTab(1);
-  L2GL.lineFrames.init(); L2GL.marks.init(); L2GL.templates.init(); L2GL.importShots.init(showTab); L2GL.tips.init();
+  L2GL.lineFrames.init(); L2GL.marks.init(); L2GL.templates.init(); L2GL.importShots.init(showTab); L2GL.tips.init(); L2GL.tools.init(updateScreen);
   window.addEventListener('resize', () => { dash.scheduleRender(current); dash.scheduleRender(history); });
   window.l2gl = { cleanLines: L2GL.lines.clean, classify: msgs.classify, matchTemplate: msgs.match, db: L2GL.db, current, history, state: ocr.state, showTab }; // do testów z konsoli
 })();

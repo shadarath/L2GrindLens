@@ -15,6 +15,22 @@ const LOG_SHORT = 15;     // zwinięty dziennik: tyle najnowszych wpisów (ukryw
 const LOG_MAX = 500;      // najwyżej tyle wpisów w dzienniku
 // składniki teoretycznego bilansu na zabitego potwora do wyboru w nagłówku wykresu: [klucz, etykieta, spoil, shoty]
 const AVG_MODES = [['drop', 'Drop', false, false], ['drop-ss', 'Drop - SS', false, true], ['spoil', 'Drop + Spoil', true, false], ['spoil-ss', 'Drop + Spoil - SS', true, true]];
+/**
+ * Lista z krótkimi opisami po wyborze ("5 min", "Drop + Spoil") i pełnymi w rozwiniętej liście
+ * (`prefix` + krótki: "Okres średniej kroczącej: 5 min"); zamknięta lista zachowuje swoją szerokość.
+ */
+function longOptions(sel, labels, prefix) {
+  const set = on => {
+    if (on === (sel.dataset.long === '1')) return;
+    sel.style.width = on ? sel.offsetWidth + 'px' : '';
+    sel.dataset.long = on ? '1' : '';
+    [...sel.options].forEach((o, k) => { o.text = on ? prefix + labels[k] : labels[k]; });
+  };
+  sel.addEventListener('mousedown', () => set(true));
+  sel.addEventListener('keydown', e => { if (/^(ArrowDown|ArrowUp| |Enter|F4)$/.test(e.key)) set(true); });
+  sel.addEventListener('blur', () => set(false));
+  sel.addEventListener('change', () => set(false));
+}
 
 /** Tworzy instancję dashboardu w kontenerze `root`, który zawiera sklonowany szablon #dashTpl. */
 function create(root) {
@@ -24,6 +40,7 @@ function create(root) {
   panel.q('logMore').addEventListener('click', () => { panel.q('log').classList.toggle('collapsed'); logMore(panel); });
   const modeSel = panel.q('avgMode');
   for (const [key, label] of AVG_MODES) modeSel.append(new Option(label, key));
+  longOptions(modeSel, AVG_MODES.map(m => m[1]), 'Teoretyczna średnia: ');
   modeSel.addEventListener('change', () => { settings.set('monsterAvgMode', modeSel.value); scheduleRender(panel, true); });
   // przyciski w prawym górnym rogu każdego wykresu: rozszerzanie (tylko jeden naraz) i okno wygładzania
   const charts = root.querySelector('.charts');
@@ -42,8 +59,9 @@ function create(root) {
     const id = sec.querySelector('canvas').dataset.id;
     if (sec.dataset.rolling !== undefined) {
       const sel = document.createElement('select');
-      sel.className = 'chart-window'; sel.title = 'Okno średniej kroczącej';
+      sel.className = 'chart-window'; sel.title = 'Okres średniej kroczącej';
       for (const [ms, label] of WINDOWS) sel.append(new Option(label, ms));
+      longOptions(sel, WINDOWS.map(w => w[1]), 'Okres średniej kroczącej: ');
       sel.value = panel.windows[id] || DEFAULT_WINDOW;
       sel.addEventListener('change', () => { panel.windows[id] = +sel.value; settings.set('chartWindows', panel.windows); scheduleRender(panel, true); });
       sec.prepend(sel);
@@ -149,8 +167,9 @@ function render(panel) {
   const shotsPerUse = Math.max(1, parseInt($('shotsPerUse').value, 10) || 1);
   // łupy: właściciel ('' = ja, potem członkowie drużyny) -> przedmiot -> {qty, n, value, itemId}
   const me = (L2GL.messages.opts.playerName || '').trim();
+  const isMe = w => w === me || /^you$/i.test(w);   // "You" to zawsze gracz (także w zapisanych sesjach)
   const whoCounts = new Map();
-  for (const ev of evs) if ((ev.type === 'item_party' || ev.type === 'party') && ev.fields && ev.fields.who && ev.fields.who !== me) whoCounts.set(ev.fields.who, (whoCounts.get(ev.fields.who) || 0) + 1);
+  for (const ev of evs) if ((ev.type === 'item_party' || ev.type === 'party') && ev.fields && ev.fields.who && !isMe(ev.fields.who)) whoCounts.set(ev.fields.who, (whoCounts.get(ev.fields.who) || 0) + 1);
   const nick = canonNames(whoCounts), nameOf = n => nick.get(n) || n;
   const myAdena = [];   // moja Adena: tyle samo dostaje każdy obecny członek drużyny
   const lootBy = new Map([['', new Map()]]);
@@ -162,8 +181,10 @@ function render(panel) {
     l.qty += qty; l.n++; l.value += qty * priceOf(f); m.set(key, l);
     return l;
   };
-  for (const ev of evs) {
-    const f = ev.fields || {};
+  for (const ev0 of evs) {
+    const f = ev0.fields || {};
+    // mój łup ze spoila zapisany jako łup drużyny ("+ X for You via sweeper" w starszych sesjach)
+    const ev = ev0.type === 'item_party' && f.spoil && f.who && isMe(f.who) ? { ...ev0, type: 'item' } : ev0;
     if (ev.type === 'dmg_dealt' && f.dmg) {
       samples.dmg.push({ ts: ev.ts, v: f.dmg }); hitTs.push(ev.ts);
       if (f.target) { byTarget.set(f.target, (byTarget.get(f.target) || 0) + f.dmg); lastTarget = f.target; lastTargetTs = ev.ts; if (f.targetId) targetIds.set(f.target, f.targetId); }
@@ -333,27 +354,6 @@ function render(panel) {
   const profitOpts = { ...base, scales: { x: base.scales.x, y: axis({ beginAtZero: false, suggestedMin: 0, suggestedMax: 0 }) } };
   const wProfit = windowOf('chProfit');
   upsert(panel, 'chProfit', 'line', labels, [{ label: 'mój zysk', data: rolling('profit', wProfit), ...line(ok) }, { label: 'sama Adena', data: rolling('adena', wProfit), ...line(s4) }, { label: 'cała drużyna', data: rolling('profitTeam', wProfit), ...line(s2) }], profitOpts);
-  // Okno statusu: HP i MP w % maksimum oraz XP w % poziomu, wartość w punkcie = ostatni odczyt przed nim (schodki)
-  q('chStatus').closest('section').hidden = !statusPts.length;
-  if (statusPts.length) {
-    const at = [];
-    let k = -1;
-    for (const t of points) { while (k + 1 < statusPts.length && statusPts[k + 1].ts <= t) k++; at.push(k < 0 ? null : statusPts[k]); }
-    const pct = (s, v, max) => s && s[v] != null && s[max] ? Math.round(1000 * s[v] / s[max]) / 10 : null;
-    const stepLine = color => ({ ...line(color), stepped: true, tension: 0, spanGaps: true });
-    const statusOpts = { ...base, scales: { x: base.scales.x, y: axis({ min: 0, max: 100, ticks: { color: ink, callback: v => v + '%' } }) },
-      plugins: { ...base.plugins, tooltip: { callbacks: { label: c => {
-        const s = at[c.dataIndex]; if (!s) return '';
-        if (c.datasetIndex === 0) return `HP: ${s.hp}/${s.hpMax} (${c.raw}%)`;
-        if (c.datasetIndex === 1) return `MP: ${s.mp}/${s.mpMax} (${c.raw}%)`;
-        return `XP: ${String(s.xp).replace('.', ',')}% poziomu`;
-      } } } } };
-    upsert(panel, 'chStatus', 'line', labels, [
-      { label: 'HP', data: at.map(s => pct(s, 'hp', 'hpMax')), ...stepLine(cssVar('--bad')) },
-      { label: 'MP', data: at.map(s => pct(s, 'mp', 'mpMax')), ...stepLine(s1) },
-      { label: 'XP (poziomu)', data: at.map(s => s && s.xp != null ? s.xp : null), ...stepLine(xp) },
-    ], statusOpts);
-  }
   // Obrażenia wg potwora na jednym wykresie: od środka w prawo zadane, w lewo otrzymane (wartości ujemne, podpisy bez znaku).
   const names = [...new Set([...byTarget.keys(), ...bySource.keys()])]
     .sort((a, b) => ((byTarget.get(b) || 0) + (bySource.get(b) || 0)) - ((byTarget.get(a) || 0) + (bySource.get(a) || 0))).slice(0, 8);

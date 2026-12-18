@@ -174,7 +174,32 @@ for iid, r in raw_items.items():
     if target and target != iid:
         made[iid] = int(target)
 
-data = {'items': items, 'monsters': monsters, 'drops': drops, 'spoils': spoils, 'skills': skills, 'cats': cats, 'made': made}
+# ---- miejsca odrodzenia: unikalne terytoria [środek x, środek y, promień] (współrzędne świata, zaokrąglone do 10)
+# i monster_id -> [[indeks terytorium, liczba potworów], ...]; do szacowania lokalizacji z mieszanki potworów ----
+SPAWN_TYPES = {'warrior', 'boss', 'zzoldagu'}   # same potwory: bez strażników, kupców i innych NPC
+terr, terr_index, spawns = [], {}, {}
+for r in rows('monster_locations.csv'):
+    if r['monster_id'] not in monsters or monsters[r['monster_id']][6] not in SPAWN_TYPES or not r['territory_location']:
+        continue
+    pts = json.loads(r['territory_location'])
+    if not pts:
+        continue
+    cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    rad = max(((p[0] - cx) ** 2 + (p[1] - cy) ** 2) ** 0.5 for p in pts)
+    key = (round(cx / 10) * 10, round(cy / 10) * 10, round(rad / 10) * 10)
+    if key not in terr_index:
+        terr_index[key] = len(terr)
+        terr.append(list(key))
+    lst = spawns.setdefault(r['monster_id'], [])
+    t = terr_index[key]
+    old = next((e for e in lst if e[0] == t), None)
+    if old:
+        old[1] += num(r['count'], 1)
+    else:
+        lst.append([t, num(r['count'], 1)])
+
+data = {'items': items, 'monsters': monsters, 'drops': drops, 'spoils': spoils, 'skills': skills, 'cats': cats, 'made': made,
+        'terr': terr, 'spawns': spawns}
 out = os.path.join(root, 'gamedata.js')
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
     f.write('// Okrojona baza gry dla aplikacji. Wygenerowane przez data/build_gamedata.py z gamedb/*.csv, nie edytować ręcznie.\n')
@@ -183,6 +208,8 @@ with open(out, 'w', encoding='utf-8', newline='\n') as f:
     f.write('//   szansa × średnia ilość × cena sklepowa, bez kosztów); cats: kategoria -> [[id, p.atk, m.atk] | [id, cena], ...] od najlepszego;\n')
     f.write('// made: id receptury lub kluczowego składnika -> id produktu.\n')
     f.write('// drops/spoils: monster_id -> [[item_id, szansa %, ilość min, ilość max], ...]; skills: id -> nazwa.\n')
+    f.write('// terr: [[środek x, środek y, promień], ...] terytoria odrodzenia (współrzędne świata, x na wschód, y na południe);\n')
+    f.write('// spawns: monster_id -> [[indeks w terr, liczba potworów], ...].\n')
     f.write('window.L2_GAMEDATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
 
 print(f'receptury i składniki z produktem: {len(made)}')

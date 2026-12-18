@@ -14,7 +14,8 @@ L2GL.cssVar = name => getComputedStyle(document.documentElement).getPropertyValu
 /** Czy zdarzenie należy do "nierozpoznanych": bez szablonu albo z zastrzeżeniem. Przedmiot spoza bazy (np. questowy) jest poprawnym odczytem. */
 L2GL.isUnknown = e => e.type === 'other' || !!(e.fields && e.fields.reason && e.fields.reason !== 'unknown_item');
 
-// Podpowiedzi (.help[data-tip]): jeden dymek w stałej pozycji, dosuwany do krawędzi okna, więc nie rozpycha strony.
+// Podpowiedzi (.help[data-tip], .has-tip[data-tip]): jeden dymek w stałej pozycji, dosuwany do krawędzi okna, więc nie
+// rozpycha strony. L2GL.tip.refresh(el): nowa treść dymku, gdy jest właśnie pokazany (np. pigułka celu co sekundę).
 (() => {
   let tip = null, cur = null;
   const show = el => {
@@ -27,12 +28,13 @@ L2GL.isUnknown = e => e.type === 'other' || !!(e.fields && e.fields.reason && e.
     tip.style.top = (above ? r.top - 6 - h : r.bottom + 6) + 'px';
   };
   const hide = () => { cur = null; if (tip) tip.classList.remove('on'); };
-  const helpOf = e => e.target instanceof Element ? e.target.closest('.help[data-tip]') : null;
+  const helpOf = e => e.target instanceof Element ? e.target.closest('.help[data-tip], .has-tip[data-tip]') : null;
   document.addEventListener('mouseover', e => { const el = helpOf(e); if (el && el !== cur) show(el); });
   document.addEventListener('mouseout', e => { const el = helpOf(e); if (el && !el.contains(e.relatedTarget)) hide(); });
   document.addEventListener('focusin', e => { const el = helpOf(e); if (el && el.matches(':focus-visible')) show(el); });
   document.addEventListener('focusout', e => { if (helpOf(e)) hide(); });
   window.addEventListener('scroll', hide, true);
+  L2GL.tip = { refresh: el => { if (cur === el) { if (el.hidden || !el.dataset.tip) hide(); else show(el); } } };
 })();
 
 L2GL.settings = {

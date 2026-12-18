@@ -48,6 +48,21 @@ const logPush = (log, item) => { log.push(item); if (log.length > LOG_MAX) log.s
 const hooks = { onEvents: () => {}, onEventsUpdated: () => {}, onSessionStart: async () => {}, onSessionStop: () => {}, onFrame: () => {} };
 
 const grab = document.createElement('canvas');      // wycinek 1:1
+/**
+ * Zapas pod obszarem komunikatów (px). Najnowsza linia stoi zawsze na dole okna, a obszar wykryty automatycznie
+ * kończy się 0-3 px pod nią (maska jasnych pikseli nie łapie przyciemnionego dołu liter): gdy dolna krawędź
+ * przecinała linię, ginął dół liter (o→n, s→c, g→n, L→|, 8→R, X→¥) i komunikat o XP, który zostaje na dole po walce,
+ * nie dawał się rozpoznać, więc zabicia nie wchodziły do statystyk (eksport 2026-12-16: 3 z 3 komunikatów o XP).
+ * Wycinek jest pobierany z zapasem; linie zaczynające się w zapasie (treść spod okna) są odrzucane.
+ */
+const PAD_BOTTOM = 8;
+function grabChat() {
+  const r = cap.region, [, sh] = L2GL.capture.srcSize();
+  const pad = Math.max(0, Math.min(PAD_BOTTOM, sh - (r.y + r.h)));
+  return L2GL.image.grabRegion(cap.source, pad ? { ...r, h: r.h + pad } : r, grab);
+}
+/** Linie wycinka z grabChat: tylko te, które zaczynają się w zaznaczonym obszarze (co najmniej 4 px nad jego dołem). */
+const chatLines = tm => L2GL.image.segmentLines(tm).filter(l => l.y0 < cap.region.h - 4);
 const lineCanvas = document.createElement('canvas'); // obraz linii dla silnika
 const thumbCanvas = document.createElement('canvas'); // miniatura linii do panelu nierozpoznanych
 
@@ -375,10 +390,10 @@ async function processFrame(frameTime) {
   const t0 = performance.now();
   try {
     state.stats.frames++;
-    const img = L2GL.image.grabRegion(cap.source, cap.region, grab);
+    const img = grabChat();
     if (L2GL.debug && L2GL.debug.state.running) L2GL.debug.recordFrame(img, frameTime);   // zapis każdej klatki (opcja debug)
     const tm = L2GL.image.textMask(img);
-    const lines = L2GL.image.segmentLines(tm);
+    const lines = chatLines(tm);
     state.lastLines = lines;
 
     // 1. dopasowanie do klatki odniesienia. Klatka, która nie pasuje, nie zmienia niczego i jest pomijana: ruch
@@ -454,7 +469,7 @@ function startLive(views) {
   stopLive();
   state.liveTimer = setInterval(() => {
     if (!cap.source || !cap.region) return;
-    const img = L2GL.image.grabRegion(cap.source, cap.region, grab), tm = L2GL.image.textMask(img);
+    const img = grabChat(), tm = L2GL.image.textMask(img);
     if (views.raw) L2GL.image.showRaw(grab, views.raw);   // grabRegion zostawia wycinek 1:1 na płótnie grab
     if (views.mask) L2GL.image.showMask(tm, views.mask);
     if (views.ocr) L2GL.image.showOcrInput(tm, views.ocr);
@@ -469,7 +484,7 @@ function startLive(views) {
     state.previewBusy = true;
     try {
       await ensureWorker();
-      const lines = L2GL.image.segmentLines(L2GL.image.textMask(L2GL.image.grabRegion(cap.source, cap.region, grab)));
+      const lines = chatLines(L2GL.image.textMask(grabChat()));
       const prev = state.preview, al = prev ? L2GL.image.alignFrames(prev.lines, lines, THRESHOLD) : null;
       const a = al && al.k >= 0 ? al : null;   // przewinięcie w górę: czytamy od nowa
       const texts = a ? prev.texts.slice(a.k, a.k + a.overlap) : [];
