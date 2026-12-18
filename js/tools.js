@@ -94,8 +94,8 @@ function onStatus(r) {
 // sesji jako zdarzenie target_kill (w dzienniku: "czasy zabicia").
 const fight = { key: null, full: 0, start: 0, done: false };
 /**
- * Pigułka celu na pasku sesji: nazwa na czerwono (agresywny), żółto (socjalny: pomaga potworom ze swojej grupy)
- * albo zielono (nieagresywny); szara, gdy potwora nie ma w bazie. Dół pigułki to pasek HP. Dymek: poziom, XP, HP
+ * Pigułka celu na pasku sesji: nazwa na pomarańczowo (agresywny), żółto (socjalny: pomaga potworom ze swojej grupy)
+ * albo niebiesko (nieagresywny); szara, gdy potwora nie ma w bazie. Dół pigułki to pasek HP. Dymek: poziom, XP, HP
  * i wyjaśnienie statusu. Socjalność: monsters[id][9], jeśli baza ją kiedyś poda (dziś jej nie ma).
  */
 function targetPill(r, mon) {

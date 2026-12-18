@@ -210,8 +210,8 @@ button.pill { font: inherit; font-size: 12px; cursor: pointer; background: trans
 .pill.char { margin-left: 4px; }
 .pill.tgt { --c: var(--muted); --hp: 0%; color: var(--c); border-color: var(--c); cursor: help; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
   background: linear-gradient(var(--c), var(--c)) left bottom / var(--hp) 2px no-repeat; }
-.pill.tgt.aggro { --c: var(--bad); }
-.pill.tgt.passive { --c: var(--ok); }
+.pill.tgt.aggro { --c: var(--s2); }     /* pomarańczowy: agresywny */
+.pill.tgt.passive { --c: var(--s1); }   /* niebieski: nieagresywny */
 .pill.tgt.social { --c: #e8c547; }
 .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
 /* okienko powiadomień */
