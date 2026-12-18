@@ -86,6 +86,8 @@ function onStatus(r) {
   if (!r) { if (box) box.textContent = L2GL.screen.st.geo ? 'brak odczytu' : 'okno statusu nie znalezione'; return; }
   const hp = pctOf(r.hp, r.hpMax), mp = pctOf(r.mp, r.mpMax);
   if (hp != null) {
+    if (r.hp === 0 && lastHp > 0 && (!r.fill || r.fill.hp < 0.02)) onDeath();   // pusty pasek: nie pomyłka odczytu liczby
+    else if (r.hp > 0) dead = false;
     if (r.hp != null && lastHp != null && r.hp < lastHp) alarm.hpDropAt = Date.now();   // życie spada: alarm trwa
     if (r.hp != null) lastHp = r.hp;
     alarm.hp = hp;
@@ -113,7 +115,8 @@ function onStatus(r) {
 // akcji) co 8 s ostrzeżenie: dwa razy "Uwaga, jesteś atakowany", potem zwroty z ATTACK_MORE w losowej kolejności.
 // HP poniżej 1/3: raz dłuższa fraza, potem co 3 s "mejdej" (fonetycznie, żeby polski głos przeczytał "Mayday"),
 // a poniżej 5% HP "Achtung!".
-// HP 0 albo komunikat o śmierci: "Pozostaje załkać." i koniec. Każda akcja gracza (cios, umiejętność, użycie
+// HP 0 albo komunikat o śmierci: koniec alarmu (zdanie "Pozostaje załkać." mówi onDeath przy każdej śmierci, gdy
+// włączone jest powiadomienie "mało życia"). Każda akcja gracza (cios, umiejętność, użycie
 // przedmiotu, shot, zmiana celu, spadek MP) od razu ucisza alarm; cichnie też, gdy życie od ALARM_CALM_MS nie spadło
 // (bez odczytu HP z okna statusu: gdy od tyle czasu nie było komunikatu o obrażeniach).
 // Działa tylko w trakcie nasłuchu (komunikaty o obrażeniach i akcjach pochodzą z sesji). Ruchu postaci nie widać.
@@ -136,7 +139,7 @@ const alarm = { on: false, stage: 0, next: 0, said: 0, firstHit: 0, lastAction: 
 // akcje gracza wg typów zdarzeń z komunikatów (js/messages.js); chybienie tylko własne (bez pola src)
 const ACTION_TYPES = new Set(['dmg_dealt', 'skill', 'use_item', 'crit', 'cast_fail', 'cooldown', 'shot', 'sweep_fail', 'pickup_fail', 'range', 'resource']);
 function playerAction() {
-  alarm.lastAction = Date.now(); alarm.firstHit = 0;
+  alarm.lastAction = Date.now(); alarm.firstHit = 0; dead = false;   // akcja: postać żyje
   if (alarm.on) stopAlarm();
 }
 function stopAlarm(keepSpeech) {
@@ -162,7 +165,7 @@ function alarmTick() {
     Object.assign(alarm, { on: true, stage: 0, next: 0, said: 0 });
     logLine('Alarm: obrażenia bez Twojej akcji');
   }
-  if (alarm.hp === 0) { alarmDead(); return; }
+  if (alarm.hp === 0) { onDeath(); return; }
   if (alarm.stage === 0 && alarm.hp != null && alarm.hp < 100 / 3) {
     alarm.stage = 1; alarm.next = Infinity;
     const u = alarmSay(ALARM_TEXT.low);
@@ -174,10 +177,16 @@ function alarmTick() {
   if (alarm.stage === 0) { alarmSay(alarm.said++ < 2 ? ALARM_TEXT.attack : nextAttackText()); alarm.next = now + 8000; }
   else if (alarm.stage === 2) { alarmSay(alarm.hp != null && alarm.hp < 5 ? ALARM_TEXT.achtung : ALARM_TEXT.mayday); alarm.next = now + 3000; }
 }
-function alarmDead() {
-  if (!alarm.on) return;
-  alarmSay(ALARM_TEXT.dead);
-  stopAlarm(true);
+/**
+ * Śmierć postaci (HP spada do 0 w oknie statusu albo komunikat o śmierci), raz na śmierć: kończy alarm, a gdy włączone
+ * jest powiadomienie "mało życia", głos mówi "Pozostaje załkać." (także bez alarmu i poza sesją, jeśli widać okno statusu).
+ */
+let dead = false;
+function onDeath() {
+  if (dead) return;
+  dead = true; alarm.hp = 0; alarm.firstHit = 0;
+  if (alarm.on) stopAlarm();
+  if (cfg.hpLow) { logLine(ALARM_TEXT.dead); alarmSay(ALARM_TEXT.dead); }
 }
 /** Zdarzenia z komunikatów sesji: obrażenia otrzymane uzbrajają alarm, własne akcje go uciszają. */
 function onEvents(events) {
@@ -186,7 +195,7 @@ function onEvents(events) {
     const f = ev.fields || {};
     if (ACTION_TYPES.has(ev.type) || (ev.type === 'miss' && !f.src && !f.who)) playerAction();
     else if (ev.type === 'dmg_received' && f.dmg && (!f.target || f.target === me || /^you$/i.test(f.target))) { alarm.lastHitAt = Date.now(); if (!alarm.firstHit) alarm.firstHit = alarm.lastHitAt; }
-    else if (ev.type === 'death') { alarm.hp = 0; alarmDead(); alarm.firstHit = 0; }
+    else if (ev.type === 'death') onDeath();
   }
 }
 
@@ -211,8 +220,8 @@ function targetPill(r, mon) {
   const why = {
     aggro: 'Agresywny: atakuje sam, gdy znajdziesz się w jego zasięgu.',
     social: 'Socjalny: sam nie zaczyna walki, ale rusza na pomoc, gdy w pobliżu atakujesz potwora z jego grupy.',
-    passive: 'Nieagresywny: atakuje dopiero wtedy, gdy go zaatakujesz.' + (social === undefined ? ' Baza gry nie mówi, czy pomaga potworom ze swojej grupy (socjalny).' : ''),
-    unknown: 'Tej nazwy nie ma w bazie potworów (albo odczytała się z błędem), więc nie wiadomo, czy jest agresywny.',
+    passive: 'Nieagresywny: atakuje dopiero wtedy, gdy go zaatakujesz.',
+    unknown: 'Nieznany potwór: nie wiadomo, czy jest agresywny.',
   }[kind];
   el.dataset.tip = `${r.name || '?'}${mon ? `, poziom ${mon[1]}, XP ${fmt.n(mon[3])}` : ''}, HP ${r.hp}%.\n${why}`;
   L2GL.tip.refresh(el);
@@ -290,7 +299,7 @@ function showVolume() {
   b.classList.toggle('muted', !audible());
   b.lastChild.textContent = audible() ? ' Powiadomienia' : ' Powiadomienia wyciszone';
 }
-function resetSession() { Object.assign(fight, { key: null, full: 0, start: 0, done: false }); stopAlarm(); Object.assign(alarm, { lastAction: 0, hp: null, hpDropAt: 0, lastHitAt: 0 }); lastMp = lastHp = null; }
+function resetSession() { Object.assign(fight, { key: null, full: 0, start: 0, done: false }); stopAlarm(); Object.assign(alarm, { lastAction: 0, hp: null, hpDropAt: 0, lastHitAt: 0 }); lastMp = lastHp = null; dead = false; }
 
 L2GL.tools = { cfg, init, notify, onStatus, onTarget, onEvents, alarm, needsScreen, needsChat, resetSession, renderChat };
 })();
