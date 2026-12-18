@@ -74,11 +74,18 @@ async function shareWindow() {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 10 }, displaySurface: 'window' }, audio: false });
   if (state.stream) state.stream.getTracks().forEach(t => t.stop());
   state.stream = stream; video.srcObject = stream; await video.play();
-  stream.getVideoTracks()[0].addEventListener('ended', () => {
+  // koniec udostępniania: przycisk przeglądarki "Zatrzymaj udostępnianie" albo zamknięcie okna gry; zdarzenie 'ended'
+  // bywa spóźnione, więc dodatkowo co 2 s sprawdzany stan ścieżki
+  const track = stream.getVideoTracks()[0];
+  const ended = () => {
+    if (state.stream !== stream) return;
+    clearInterval(endPoll);
     state.source = null; state.stream = null;
     const el = $('capState'); el.textContent = 'udostępnianie zakończone'; el.className = 'pill';
     emit();
-  });
+  };
+  track.addEventListener('ended', ended);
+  const endPoll = setInterval(() => { if (state.stream !== stream) clearInterval(endPoll); else if (track.readyState === 'ended') ended(); }, 2000);
   setSource(video, 'video', `okno ${video.videoWidth}×${video.videoHeight}`);
   return restoreRegion();
 }
@@ -96,7 +103,7 @@ function bind(canvas) {
   preview = canvas; pctx = canvas.getContext('2d');
   canvas.addEventListener('pointerdown', e => { if (!state.source) return; canvas.setPointerCapture(e.pointerId); const p = toSrc(e); drag = { x0: p.x, y0: p.y, x: p.x, y: p.y, w: 0, h: 0 }; });
   canvas.addEventListener('pointermove', e => { if (!drag) return; const p = toSrc(e); drag.x = Math.min(drag.x0, p.x); drag.y = Math.min(drag.y0, p.y); drag.w = Math.abs(p.x - drag.x0); drag.h = Math.abs(p.y - drag.y0); drawPreview(); });
-  canvas.addEventListener('pointerup', () => { if (!drag) return; const d = drag; drag = null; if (d.w > 10 && d.h > 6) setRegion({ x: Math.round(d.x), y: Math.round(d.y), w: Math.round(d.w), h: Math.round(d.h) }, true); else drawPreview(); });
+  canvas.addEventListener('pointerup', () => { if (!drag) return; const d = drag; drag = null; if (d.w > 10 && d.h > 6) { setRegion({ x: Math.round(d.x), y: Math.round(d.y), w: Math.round(d.w), h: Math.round(d.h) }, true); L2GL.track('gl_region', { method: 'manual' }); } else drawPreview(); });
 }
 
 L2GL.capture = { state, srcSize, bind, drawPreview, setSource, setRegion, restoreRegion, shareWindow, loadImage, onChange };

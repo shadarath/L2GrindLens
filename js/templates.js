@@ -138,6 +138,7 @@ function init() {
   sel.value = msgs().activeSet();
   sel.addEventListener('change', () => {
     settings.set('msgSet', sel.value);
+    L2GL.track('gl_msg_set', { msg_set: sel.value || 'default' });
     const n = msgs().useSet(sel.value, settings.get(userKey(sel.value), {}));
     status(`Zestaw komunikatów: ${sel.value || 'domyślny'} (${n} szablonów).`, 'ok');
     $('tplOnlyUser').checked = Object.keys(settings.get(userKey(sel.value), {})).length > 0;

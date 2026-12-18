@@ -62,6 +62,7 @@ function notify(kind, key, text, warn = false, force = false) {
   logLines.unshift(`${new Date(now).toLocaleTimeString('pl-PL')}  ${text}`); logLines.length = Math.min(logLines.length, 8);
   if ($('toolsLog')) $('toolsLog').textContent = logLines.join('\n');
   const mode = cfg.modes[kind] || 'both';
+  if (key !== 'test') L2GL.track('gl_notify', { kind, mode });
   if (mode !== 'voice') beep(warn);
   if (mode !== 'sound') speak(text);
 }
@@ -162,11 +163,12 @@ function init(changed) {
       cfg[k] = el.type === 'checkbox' ? el.checked : Math.max(+el.min || 0, Math.min(+el.max || 1e9, +el.value || DEF[k]));
       if (el.type !== 'checkbox') el.value = cfg[k];
       save(); onChange();
+      L2GL.track('gl_notify_setting', { setting: k, value: String(cfg[k]) });
     });
   }
   for (const el of document.querySelectorAll('[data-mode]')) {
     el.value = cfg.modes[el.dataset.mode] || 'both';
-    el.addEventListener('change', () => { cfg.modes[el.dataset.mode] = el.value; save(); notify(el.dataset.mode, 'test', el.options[el.selectedIndex].text, false, true); });
+    el.addEventListener('change', () => { cfg.modes[el.dataset.mode] = el.value; save(); L2GL.track('gl_notify_setting', { setting: el.dataset.mode + '_mode', value: el.value }); notify(el.dataset.mode, 'test', el.options[el.selectedIndex].text, false, true); });
   }
   $('toolsTest').addEventListener('click', () => notify('test', 'test', 'Test powiadomienia', false, true));
   if (window.speechSynthesis) speechSynthesis.getVoices();   // lista głosów wczytuje się asynchronicznie

@@ -40,6 +40,7 @@ function render() {
 
 function open(mustFinish) {
   state.page = 0; state.seen = new Set(); state.mustFinish = !!mustFinish;
+  L2GL.track('gl_tips_open', { first_run: !!mustFinish });
   $('tipsOverlay').hidden = false;
   render();
   $('tipsNext').focus();
@@ -48,6 +49,7 @@ function close() {
   if (state.mustFinish && state.seen.size < TIPS.length) return;
   $('tipsOverlay').hidden = true;
   settings.set('tipsSeen', true);
+  L2GL.track('gl_tips_close', { pages_seen: state.seen.size, pages: TIPS.length });
 }
 
 function init() {

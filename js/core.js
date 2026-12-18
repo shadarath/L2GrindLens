@@ -9,6 +9,25 @@ L2GL.status = (msg, cls) => {
   el.className = cls || '';
 };
 
+/**
+ * Zdarzenie do Google Analytics przez kontener Google Tag Manager (tag w index.html): wpis do dataLayer
+ * { event: 'gl_...', ...parametry, app_version }. Nigdy z danymi osobowymi (imię postaci, nicki, ścieżki plików).
+ * W GTM: tag "Zdarzenie GA4" z nazwą {{Event}} i regułą "Zdarzenie niestandardowe" pasującą do ^gl_.
+ */
+L2GL.track = (() => {
+  const v = (/[?&]v=([^&]+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
+  return (event, params) => {
+    try { (window.dataLayer = window.dataLayer || []).push({ event, app_version: v, ...(params || {}) }); } catch (e) { /* bez statystyk */ }
+  };
+})();
+// błędy skryptów (najwyżej 10 na wczytanie strony): sam komunikat i plik:linia, bez lokalnej ścieżki
+{
+  let n = 0;
+  const err = (message, where) => { if (n++ < 10) L2GL.track('gl_error', { error_message: String(message).slice(0, 100), error_where: where }); };
+  window.addEventListener('error', e => err(e.message, `${String(e.filename || '').split('/').pop().split('?')[0]}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', e => err((e.reason && e.reason.message) || e.reason, 'promise'));
+}
+
 L2GL.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** Czy zdarzenie należy do "nierozpoznanych": bez szablonu albo z zastrzeżeniem. Przedmiot spoza bazy (np. questowy) jest poprawnym odczytem. */
